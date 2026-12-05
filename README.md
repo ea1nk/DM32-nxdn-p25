@@ -93,6 +93,16 @@ receiving and red while transmitting. Classic Refined uses a navy palette in the
 as numbered tiles; Cards draws rounded cards and list rows. They add about 3 KB of flash and 8 bytes of RAM, with
 no new fonts. On-radio testing is still pending.
 
+### VFO con P1 y P2
+
+En la pantalla de inicio, **P1** y **P2** recorren las zonas y, después de la última, llegan al **VFO**. **P2** desde
+la última zona o **P1** desde la primera lo abren, y la siguiente pulsación vuelve a la primera o a la última zona.
+En el VFO, teclea la frecuencia como siempre: si está entre 88 y 108 MHz suena por el receptor de FM comercial. Las
+teclas asignadas a **Next zone** o **Prev zone** siguen recorriendo solo las zonas.
+
+**English.** On Home, **P1** and **P2** step through the zones and, past the last one, to the **VFO**. Type a
+frequency there as usual; one in the broadcast band plays on the broadcast FM receiver.
+
 ### Copiar ajustes entre dos DM-32UV
 
 Con ambos radios encendidos en modo normal, usa su cable de programación y cierra el CPS antes de abrir el puerto. El perfil incluye VOX, escaneo, tonos de teclado, temporizadores, bloqueo de transmisión y ahorro de batería. Cada equipo conserva su identidad y su calibración. Para copiar canales, contactos y zonas, usa el editor de codeplug.

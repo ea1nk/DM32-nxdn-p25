@@ -904,7 +904,7 @@ index 57440e1..4593b34 100644
  		battery = (uint8_t)atoi(arg);
  		advance(1100);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index eeaafd1..2e473dc 100644
+index eeaafd1..b9aad70 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -2757,6 +2757,64 @@ static void factory_wiresx_checks(void)
@@ -972,6 +972,15 @@ index eeaafd1..2e473dc 100644
  static void factory_dual_zone_checks(void)
  {
  #if CONFIG_DUAL_WATCH
+@@ -2935,7 +2993,7 @@ static void m17_metadata_checks(void)
+ #endif
+ 			const char *end = "expect:hides=N0CALL";
+ #if CONFIG_UI_KAWAII
+-            if (style == UI_STYLE_FACTORY) end = "expect:shows=Last_heard expect:shows=N0CALL";
++            if (style >= UI_STYLE_FACTORY) end = "expect:shows=Last_heard expect:shows=N0CALL";	// and its panel styles
+ #endif
+             if (!sim_run("dlmode:m17 m17rx:N0CALL,M17TEST,5 expect:shows=N0CALL expect:shows=M17TEST expect:shows=CAN_5 m17rxend", err, sizeof err) ||
+                 !sim_run(end, err, sizeof err)) {
 @@ -3034,7 +3092,8 @@ static void scan_and_dv_checks(void)
  // call's CAN and call signs, nothing of DMR's (Factory Classic changes only the strip's icons)
  static void hotspot_m17_style_checks(void)

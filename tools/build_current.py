@@ -356,6 +356,8 @@ def prepare(tree, dstar=False):
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-tx-eq.patch', cwd=tree)
 	# Visual styles Classic Refined and Cards: the Factory Classic layout on panels with a badge per mode
 	run('git', 'apply', '--binary', PATCH_DIR / 'panel-styles.patch', cwd=tree)
+	# P1 / P2 on Home step past the last zone to the VFO
+	run('git', 'apply', '--binary', PATCH_DIR / 'p1p2-vfo-stop.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 

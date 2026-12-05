@@ -1,0 +1,225 @@
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 5734290..e818f0e 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -302,6 +302,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
+ msgid "Only one zone"
+ msgstr "Solo una zona"
+ 
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
++msgid "VFO: type a frequency"
++msgstr "VFO: teclea una frec"
++
+ #: core/ui/ui_app.c
+ msgctxt "VFO_TOAST_COPIED"
+ msgid "Copied to VFO"
+@@ -2102,11 +2107,6 @@ msgctxt "UNIT_CH"
+ msgid " ch"
+ msgstr " can"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
+-msgid "VFO: type a frequency"
+-msgstr "VFO: teclea una frec"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
+ msgid "The VFO has no channel list"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index f9ea641..6bae8a9 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -302,6 +302,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
+ msgid "Only one zone"
+ msgstr "Une seule zone"
+ 
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
++msgid "VFO: type a frequency"
++msgstr "VFO: saisir fréq."
++
+ #: core/ui/ui_app.c
+ msgctxt "VFO_TOAST_COPIED"
+ msgid "Copied to VFO"
+@@ -2102,11 +2107,6 @@ msgctxt "UNIT_CH"
+ msgid " ch"
+ msgstr " can"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
+-msgid "VFO: type a frequency"
+-msgstr "VFO: saisir fréq."
+-
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
+ msgid "The VFO has no channel list"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 3736796..7d1f089 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -302,6 +302,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
+ msgid "Only one zone"
+ msgstr "Una sola zona"
+ 
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
++msgid "VFO: type a frequency"
++msgstr "VFO: digita una frequenza"
++
+ #: core/ui/ui_app.c
+ msgctxt "VFO_TOAST_COPIED"
+ msgid "Copied to VFO"
+@@ -2102,11 +2107,6 @@ msgctxt "UNIT_CH"
+ msgid " ch"
+ msgstr " can"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
+-msgid "VFO: type a frequency"
+-msgstr "VFO: digita una frequenza"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
+ msgid "The VFO has no channel list"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 45f2ce3..2a0821e 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -304,6 +304,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
+ msgid "Only one zone"
+ msgstr "只有一个区域"
+ 
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
++msgid "VFO: type a frequency"
++msgstr "VFO：请输入频率"
++
+ #: core/ui/ui_app.c
+ msgctxt "VFO_TOAST_COPIED"
+ msgid "Copied to VFO"
+@@ -2104,11 +2109,6 @@ msgctxt "UNIT_CH"
+ msgid " ch"
+ msgstr " 信道"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "ZONE_TOAST_VFO_TYPE_FREQUENCY"
+-msgid "VFO: type a frequency"
+-msgstr "VFO：请输入频率"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
+ msgid "The VFO has no channel list"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 9de42e7..a35c056 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1071,18 +1071,36 @@ static void zone_go(uint16_t zi, bool home)
+ 	ui_toast(msg);
+ }
+ 
+-static void zone_step(int dir)
++// Through the zones, wrapping. With vfo (P1 / P2 on Home, short or held) one stop more past the last zone where the
++// radio has a VFO: the VFO, as the Zones list's first row opens it; a frequency typed there in the broadcast band plays
++// on the broadcast receiver. From the VFO the next step is the first zone, the one before it the last. Keys set to
++// Next zone / Prev zone keep to the zones
++static void zone_step_to(int dir, bool vfo)
+ {
+ #if CONFIG_DUAL_WATCH
+ 	if (ui_dual_zone_step(dir))	// dual watch: the selected channel's zone, and the watch goes on
+ 		return;
+ #endif
+ 	uint16_t n = codeplug_zone_count();
+-	if (n < 2) {
++	uint16_t stops = vfo && (CONFIG_VFO_FM || CONFIG_VFO_DMR) ? 1u : 0u;
++	uint16_t total = (uint16_t)(n + stops);
++	if (total < 2) {
+ 		ui_toast(TR(ZONE_TOAST_ONLY_ONE, "Only one zone"));
+ 		return;
+ 	}
+-	zone_go((uint16_t)((view->zone_index + n + dir) % n), false);
++	uint16_t pos = view->vfo && stops ? n : view->zone_index;
++	pos = (uint16_t)((pos + total + dir) % total);
++	if (pos < n) {
++		zone_go(pos, false);
++		return;
++	}
++	radio_req_vfo(true);
++	ui_toast(TR(ZONE_TOAST_VFO_TYPE_FREQUENCY, "VFO: type a frequency"));
++}
++
++static void zone_step(int dir)
++{
++	zone_step_to(dir, false);
+ }
+ 
+ // Copy to VFO (quick tile 4 on a channel, the Copy to VFO key): what is in effect on the channel becomes the VFO's
+@@ -1319,11 +1337,11 @@ bool ui_home_key(const input_event_t *ev)
+ 		return true;
+ 	case ACT_USER_1:
+ 	case ACT_USER_4:
+-		zone_step(ev->action == ACT_USER_4 ? 1 : -1);	// "Zone picker" side keys
++		zone_step_to(ev->action == ACT_USER_4 ? 1 : -1, true);	// "Zone picker" side keys; P1 / P2 held
+ 		return true;
+ 	case ACT_NAV_LEFT:
+ 	case ACT_NAV_RIGHT:
+-		zone_step(ev->action == ACT_NAV_RIGHT ? 1 : -1);	// the arrow keys left of the menus: Home steps the zone
++		zone_step_to(ev->action == ACT_NAV_RIGHT ? 1 : -1, true);	// P1 / P2 (the arrows): the zones, then the VFO
+ 		return true;
+ 	case ACT_USER_3:
+ 		radio_req_power(1);	// power cycle (information-architecture.md 7.1)
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index f7b7af8..c02c100 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -216,6 +216,11 @@ restart.
+ On a radio with a **VFO/MR** key, press it instead: it goes between the channel and the VFO. **Settings > Keys** can
+ give any side key the same job, "VFO/Channel", on a press or a hold.
+ 
++On Home, the arrows beside the menu keys (printed **P1** and **P2** on the DM-32UV) step through the zones and, past
++the last one, to the VFO: **P2** from the last zone or **P1** from the first opens it, and the next step leaves it for
++the first or the last zone. Type a frequency there as usual; one in the broadcast band (88 to 108 MHz) plays on the
++broadcast receiver. Keys set to **Next zone** or **Prev zone** keep to the zones.
++
+ <img src="../ux/screens/160x120i5/home_vfo.png" width="200" alt="Home in the VFO">
+ 
+ ### Copy a channel to the VFO
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index b9aad70..4f53c98 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -3109,6 +3109,26 @@ static void hotspot_m17_style_checks(void)
+ }
+ #endif
+ 
++// P1 / P2 on Home step through the zones and one stop more past the last, the VFO; from it the next step is the first
++// zone, the one before it the last. The Zones list's VFO row still opens it
++static void zone_vfo_stop_checks(void)
++{
++	static const char *const scripts[] = {
++		"right expect:zone=1 right expect:zone=2 right expect:vfo=1 expect:shows=VFO right expect:vfo=0 expect:zone=0",
++		"left expect:vfo=1 left expect:vfo=0 expect:zone=2",
++		"left expect:vfo=1 right expect:vfo=0 expect:zone=0 ok 4 up ok expect:vfo=1",
++	};
++	for (unsigned i = 0; i < sizeof scripts / sizeof scripts[0]; i++) {
++		char err[240] = "";
++		sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_M);
++		if (!sim_run(scripts[i], err, sizeof err)) {
++			printf("FAIL P1/P2 VFO stop %u: %s\n", i, err);
++			fails++;
++		}
++	}
++	printf("# P1/P2 step past the last zone to the VFO and back\n");
++}
++
+ int main(int argc, char **argv)
+ {
+     (void)argc; (void)argv;
+@@ -3135,6 +3155,7 @@ int main(int argc, char **argv)
+ 	black_orange_checks();
+ #endif
+ 	scan_and_dv_checks();
++	zone_vfo_stop_checks();
+ #if CONFIG_DSTAR
+ 	dstar_received_checks();
+ #endif
