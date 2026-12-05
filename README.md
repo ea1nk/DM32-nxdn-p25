@@ -67,6 +67,30 @@ with **Low cut** and compare on the receiving Icom at the same microphone gain. 
 still needs an on-radio comparison. Select **Settings → Display → Theme → Black/orange** for orange
 text and numbers on a black background across Home and the menus.
 
+### Estilos visuales Clásico refinado y Tarjetas
+
+En **Settings → Display → Visual style** hay dos estilos más: **Clásico refinado** (*Classic Refined*) y
+**Tarjetas** (*Cards*). Muestran la misma información que Factory Classic en todos los modos, pero dibujan el canal
+sobre un panel. Arriba del panel aparecen la zona (o VFO) y el modo en su color: DMR verde, P25 azul, NXDN ámbar,
+YSF morado, M17 rosa, D-STAR cian y FM gris. El panel se pone verde al recibir y rojo al transmitir.
+Clásico refinado usa una paleta azul marino con el tema oscuro y muestra el menú principal como una cuadrícula de
+iconos que se abren con su número. Tarjetas dibuja tarjetas y filas redondeadas sobre negro. En doble escucha, el
+canal seleccionado (o el que recibe) va sobre el panel.
+
+Ambos usan como mucho unos diez colores por pantalla, para que quepan en la paleta de 16 colores de la pantalla
+junto al suavizado de las letras. No añaden fuentes. Ocupan unos 3 KB de flash y 8 bytes de RAM, y no cambian la
+pila de la interfaz. Dibujan su propia barra de estado, así que la opción *Filled status bar* queda atenuada
+mientras están activos. Las capturas salen del simulador del firmware con la geometría del DM-32UV; la prueba en la
+radio está pendiente.
+
+![Clásico refinado (arriba) y Tarjetas (abajo): inicio, recepción, doble escucha y menú](docs/panel-styles.png)
+
+**English.** **Settings → Display → Visual style** adds **Classic Refined** and **Cards**. Both show what Factory
+Classic shows, on a panel headed by the zone and a mode badge in the mode's color; the panel turns green while
+receiving and red while transmitting. Classic Refined uses a navy palette in the Dark theme and shows the main menu
+as numbered tiles; Cards draws rounded cards and list rows. They add about 3 KB of flash and 8 bytes of RAM, with
+no new fonts. On-radio testing is still pending.
+
 ### Copiar ajustes entre dos DM-32UV
 
 Con ambos radios encendidos en modo normal, usa su cable de programación y cierra el CPS antes de abrir el puerto. El perfil incluye VOX, escaneo, tonos de teclado, temporizadores, bloqueo de transmisión y ahorro de batería. Cada equipo conserva su identidad y su calibración. Para copiar canales, contactos y zonas, usa el editor de codeplug.

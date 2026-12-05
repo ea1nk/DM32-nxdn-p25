@@ -1,0 +1,1000 @@
+diff --git a/core/settings/settings.h b/core/settings/settings.h
+index 3abbddf..153d987 100644
+--- a/core/settings/settings.h
++++ b/core/settings/settings.h
+@@ -251,7 +251,7 @@ typedef struct {
+ 	uint8_t vfo_digital[2];
+ 	uint8_t vfo_nxdn_key[2];
+ 	uint8_t vfo_dmr_kid[2];
+-	uint8_t classic_style;	// 0: Pink, 1: RadioFoundry, 2: Centered Home, 3: Factory Classic
++	uint8_t classic_style;	// 0: Pink, 1: RadioFoundry, 2: Centered Home, 3: Factory Classic, 4: Classic Refined, 5: Cards
+ 	// Zone scan's independent empty-channel dwell, in 25 ms units (25-500 ms). 0 or the old 50 ms default = 25 ms now
+ 	uint8_t zone_scan_dwell_25ms;	// was reserved_vfo
+ 	uint8_t home_name_first;	// 1: emphasize the memory channel name in Pink Home
+diff --git a/core/ui/gfx.c b/core/ui/gfx.c
+index 1362d34..b2e7738 100644
+--- a/core/ui/gfx.c
++++ b/core/ui/gfx.c
+@@ -11,6 +11,7 @@ static int width, height, bpp, stride;	// stride in bytes
+ static int clip_x0, clip_y0, clip_x1, clip_y1;	// panel coordinates, x1, y1 exclusive
+ // The viewport (the board's safe area): every drawing call takes coordinates relative to it
+ static int ox, oy, vw, vh;
++static int ox_full, vw_full;	// the viewport without gfx_inset_x's margins
+ static uint32_t row_hash[GFX_MAX_ROWS];
+ static bool all_dirty;
+ static volatile uint32_t frames_begun, frames_done;
+@@ -148,6 +149,8 @@ bool gfx_init(const hal_display_t *disp)
+ 		vw = width;
+ 		vh = height;
+ 	}
++	ox_full = ox;
++	vw_full = vw;
+ 	gfx_clip_off();
+ #if GFX_INDEXED
+ 	pal_reset(0);		// the frame buffer starts as zeros
+@@ -158,6 +161,15 @@ bool gfx_init(const hal_display_t *disp)
+ }
+ 
+ int gfx_width(void) { return vw; }
++
++void gfx_inset_x(int left, int right)
++{
++	if (left < 0 || right < 0 || left + right > vw_full - 32)
++		left = right = 0;
++	ox = ox_full + left;
++	vw = vw_full - left - right;
++	gfx_clip_off();
++}
+ int gfx_height(void) { return vh; }
+ int gfx_bpp(void) { return bpp; }
+ const void *gfx_framebuffer(void) { return fb_words; }
+diff --git a/core/ui/gfx.h b/core/ui/gfx.h
+index 57e995a..7da272d 100644
+--- a/core/ui/gfx.h
++++ b/core/ui/gfx.h
+@@ -35,6 +35,9 @@ typedef uint16_t color_t;
+ // Take over the display. False if its frame buffer doesn't fit (then nothing is drawn)
+ bool gfx_init(const hal_display_t *disp);
+ int gfx_width(void);
++// Margins left and right for what is drawn next (styled Home panels): gfx_width() and x = 0 follow them, clipping
++// too. gfx_inset_x(0, 0) restores the full viewport
++void gfx_inset_x(int left, int right);
+ int gfx_height(void);
+ int gfx_bpp(void);
+ const void *gfx_framebuffer(void);
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 2e2dcb2..5734290 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -4357,6 +4357,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
+ msgid "Centered Home"
+ msgstr "Inicio centrado"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_STYLE_REFINED"
++msgid "Classic Refined"
++msgstr "Clásico refinado"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_STYLE_CARDS"
++msgid "Cards"
++msgstr "Tarjetas"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_DARK"
+ msgid "Dark"
+@@ -5162,6 +5172,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
+ msgid "Night theme: red only"
+ msgstr "Tema noche: solo rojo"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_WHY_STYLE_OWN_STRIP"
++msgid "This visual style draws its own bar"
++msgstr "Este estilo dibuja su propia barra"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
+ msgid "Mic gain: not in this build"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index a874514..f9ea641 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -4357,6 +4357,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
+ msgid "Centered Home"
+ msgstr "Accueil centré"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_STYLE_REFINED"
++msgid "Classic Refined"
++msgstr "Classique raffiné"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_STYLE_CARDS"
++msgid "Cards"
++msgstr "Cartes"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_DARK"
+ msgid "Dark"
+@@ -5162,6 +5172,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
+ msgid "Night theme: red only"
+ msgstr "Thème nuit : rouge seul"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_WHY_STYLE_OWN_STRIP"
++msgid "This visual style draws its own bar"
++msgstr "Ce style dessine sa propre barre"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
+ msgid "Mic gain: not in this build"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index fb65147..3736796 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -4357,6 +4357,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
+ msgid "Centered Home"
+ msgstr "Home centrata"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_STYLE_REFINED"
++msgid "Classic Refined"
++msgstr "Classico raffinato"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_STYLE_CARDS"
++msgid "Cards"
++msgstr "Schede"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_DARK"
+ msgid "Dark"
+@@ -5162,6 +5172,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
+ msgid "Night theme: red only"
+ msgstr "Tema notte: solo rosso"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_WHY_STYLE_OWN_STRIP"
++msgid "This visual style draws its own bar"
++msgstr "Questo stile disegna la sua barra"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
+ msgid "Mic gain: not in this build"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index bf13177..45f2ce3 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -4359,6 +4359,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
+ msgid "Centered Home"
+ msgstr "主页中置"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_STYLE_REFINED"
++msgid "Classic Refined"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_STYLE_CARDS"
++msgid "Cards"
++msgstr "卡式"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_DARK"
+ msgid "Dark"
+@@ -5164,6 +5174,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
+ msgid "Night theme: red only"
+ msgstr "晚间主题：仅红色"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_WHY_STYLE_OWN_STRIP"
++msgid "This visual style draws its own bar"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
+ msgid "Mic gain: not in this build"
+diff --git a/core/ui/ui_dual.c b/core/ui/ui_dual.c
+index d07ad51..eafaf84 100644
+--- a/core/ui/ui_dual.c
++++ b/core/ui/ui_dual.c
+@@ -332,7 +332,7 @@ static void pane_fill(uint8_t i)
+ 	}
+ #endif
+ #if CONFIG_UI_KAWAII
+-    if (ui_svc_setting_get(UI_SET_CLASSIC_STYLE) == UI_STYLE_FACTORY &&
++    if (ui_svc_setting_get(UI_SET_CLASSIC_STYLE) >= UI_STYLE_FACTORY &&
+         (ch.rx_tone.type != TONE_NONE || ch.tx_tone.type != TONE_NONE)) {
+         sb_str(&b, "T");
+         if (ch.tx_tone.type == TONE_NONE) sb_chr(&b, '-'); else sb_tone(&b, &ch.tx_tone);
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index ec9ecb1..4fb6767 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -8753,9 +8753,11 @@ static const tr_id_t n_backlight[] = { TRX(SET_VALUE_BACKLIGHT_5S_20S, "5s/20s")
+ };
+ #if CONFIG_UI_COLOR
+ #if CONFIG_UI_KAWAII
+-static const int16_t v_style[] = { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYLE_CENTERED, UI_STYLE_FACTORY };
++static const int16_t v_style[] = { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYLE_CENTERED, UI_STYLE_FACTORY,
++	UI_STYLE_REFINED, UI_STYLE_CARDS };
+ static const tr_id_t n_style[] = { TRN(SET_VALUE_ACCENT_PINK, "Pink"), TRX(SET_VALUE_STYLE_CLASSIC, "RadioFoundry"),
+-	TRN(SET_VALUE_STYLE_CENTERED, "Centered Home"), TRX(SET_VALUE_STYLE_FACTORY, "Factory Classic") };
++	TRN(SET_VALUE_STYLE_CENTERED, "Centered Home"), TRX(SET_VALUE_STYLE_FACTORY, "Factory Classic"),
++	TRN(SET_VALUE_STYLE_REFINED, "Classic Refined"), TRN(SET_VALUE_STYLE_CARDS, "Cards") };
+ #endif
+ static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT,
+ 	UI_THEME_BLACK_ORANGE };
+@@ -9062,7 +9064,7 @@ static const set_item_t s_display[] = {
+ 		UI_SET_LABEL_FIRST),
+ #endif
+ #if CONFIG_UI_COLOR && CONFIG_UI_KAWAII
+-	LIST(TRN(SET_LABEL_VISUAL_STYLE, "Visual style"), "classic theme pink centered home estilo", UI_SET_CLASSIC_STYLE,
++	LIST(TRN(SET_LABEL_VISUAL_STYLE, "Visual style"), "classic theme pink centered home refined cards estilo tarjetas", UI_SET_CLASSIC_STYLE,
+ 		v_style, n_style),
+ 	TOGGLE(TRN(SET_LABEL_LARGE_CHANNEL_NAME, "Large channel name"), "Home Pink frequency name", UI_SET_HOME_NAME_FIRST),
+ #endif
+@@ -9602,6 +9604,12 @@ static const char *set_why_not(const set_item_t *s)
+ 		if ((s->id == UI_SET_ACCENT || s->id == UI_SET_HOME_TEXT_COLOR) &&
+ 		    ui_svc_setting_get(UI_SET_THEME) == UI_THEME_NIGHT)
+ 			return TR(SET_WHY_NIGHT_RED_ONLY, "Night theme: red only");
++#if CONFIG_UI_KAWAII
++		// Classic Refined and Cards draw their own status strip
++		if (s->id == UI_SET_STRIP && ui_style_available() &&
++		    ui_svc_setting_get(UI_SET_CLASSIC_STYLE) >= UI_STYLE_REFINED)
++			return TR(SET_WHY_STYLE_OWN_STRIP, "This visual style draws its own bar");
++#endif
+ 		return NULL;
+ 	case UI_SET_VOX_LEVEL:
+ 	case UI_SET_VOX_TAIL_MS:
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index c7527e0..9ace040 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -39,6 +39,8 @@ ui_colors_t ui_col;
+ static uint8_t ui_theme;
+ 
+ static uint8_t ui_accent;	// UI_ACCENT_*
++// The panel styles' surfaces (Classic Refined, Cards): the channel's panel, and the status strip's background
++static color_t sty_panel, sty_strip;
+ static bool ui_strip_fill;
+ 
+ #if CONFIG_UI_KAWAII
+@@ -83,6 +85,19 @@ static bool centered_home(void)
+ 	return ui_style == UI_STYLE_CENTERED && ui_style_available();
+ }
+ 
++// Classic Refined and Cards: the Factory Classic layout and everything it shows, drawn on panels with a badge in each
++// mode's color. In the Dark theme each has a palette of its own (navy for Refined), about ten solid colors on a screen,
++// so the 4 bpp panel's 16 entries keep room for anti-aliased edges (gfx.c PAL_SOLID_RESERVE)
++static bool refined_ui(void)
++{
++	return ui_style == UI_STYLE_REFINED && ui_style_available();
++}
++
++static bool cards_ui(void)
++{
++	return ui_style == UI_STYLE_CARDS && ui_style_available();
++}
++
+ bool ui_home_name_first_available(void)
+ {
+ 	return kawaii();
+@@ -168,7 +183,10 @@ static void kawaii_boot(const char *board_name, const char *version, const char
+ #else
+ #define kawaii() false
+ #define centered_home() false
++#define refined_ui() false
++#define cards_ui() false
+ #endif
++#define panel_ui() (refined_ui() || cards_ui())
+ 
+ static const color_t acc[UI_ACCENT_COUNT] = {
+ 	[UI_ACCENT_DEFAULT] = RGB565(216, 216, 216),
+@@ -313,6 +331,22 @@ void ui_theme_set(uint8_t theme)
+ 		ui_col.priv = ROSE_ACCENT;
+ 	}
+ #endif
++	sty_panel = sty_strip = ui_col.hint_bg;
++	if (panel_ui() && theme == UI_THEME_DARK) {
++		ui_col.dim = RGB565(150, 164, 186);
++		ui_col.focus = RGB565(37, 99, 235);	// white on it 5:1
++		if (refined_ui()) {
++			ui_col.bg = RGB565(10, 18, 34);
++			ui_col.line = RGB565(44, 66, 100);
++			ui_col.idle = RGB565(52, 66, 88);
++			sty_panel = RGB565(20, 42, 78);
++			sty_strip = ui_col.hint_bg = RGB565(22, 36, 60);
++		} else {
++			ui_col.line = ui_col.idle = RGB565(64, 64, 72);
++			sty_panel = ui_col.hint_bg = RGB565(28, 28, 32);
++			sty_strip = ui_col.bg;
++		}
++	}
+ 	accent_apply();
+ }
+ 
+@@ -400,9 +434,9 @@ void ui_layout_init(void)
+ 	L->channel_y = y;
+ 	y += L->large->h;
+ #if CONFIG_UI_KAWAII && CONFIG_FONT_AA && CONFIG_FONT_XL
+-	if (ui_style == UI_STYLE_FACTORY && ui_style_available() && aa && L->large->h < 40)
++	if (ui_style >= UI_STYLE_FACTORY && ui_style_available() && aa && L->large->h < 40)
+ 		y += 40 - L->large->h; // Reserve the larger Classic VFO row.
+-	if (ui_style == UI_STYLE_FACTORY && ui_style_available() && aa && w >= 200 && h >= 300)
++	if (ui_style >= UI_STYLE_FACTORY && ui_style_available() && aa && w >= 200 && h >= 300)
+ 		y += L->small->h; // Channel name above the same Classic frequency row.
+ #endif
+ 	L->talk_y = y;
+@@ -498,7 +532,7 @@ void ui_bands_text(char *out, size_t len, bool tx)
+ static bool factory_ui_enabled(void)
+ {
+ #if CONFIG_UI_KAWAII
+-    return ui_style == UI_STYLE_FACTORY && ui_style_available();
++    return ui_style >= UI_STYLE_FACTORY && ui_style < UI_STYLE_COUNT && ui_style_available();
+ #else
+     return false;
+ #endif
+@@ -550,6 +584,108 @@ static __attribute__((noinline)) void factory_signal(int x, int y, int w, int h,
+     gfx_icon_bars(x + 6, y, w - 6, h, 4, lit, on, off);
+ }
+ 
++#if CONFIG_UI_KAWAII
++// --- Panel styles (Classic Refined, Cards) ---
++
++// A mode's badge: semantic colors where one fits (DMR green, P25 blue, NXDN amber), so a screen adds at most one
++// palette entry for it; the one hue of the Night, Black/orange and High contrast themes
++static color_t mode_color(uint8_t mode)
++{
++	if (ui_theme == UI_THEME_NIGHT || ui_theme == UI_THEME_BLACK_ORANGE || ui_theme == UI_THEME_HIGH_CONTRAST)
++		return ui_col.fg;
++	switch (mode) {
++	case RADIO_MODE_DMR: return ui_col.rx;
++	case RADIO_MODE_P25: return ui_col.priv;
++	case RADIO_MODE_NXDN: return ui_col.warn;
++	case RADIO_MODE_YSF: return RGB565(176, 120, 240);
++	case RADIO_MODE_M17: return RGB565(236, 110, 170);
++#if CONFIG_DSTAR
++	case RADIO_MODE_DSTAR: return RGB565(40, 190, 210);
++#endif
++	default: return ui_col.dim;
++	}
++}
++
++static unsigned luma(color_t c)
++{
++	return (c >> 11) * 6u + ((c >> 5) & 63u) * 6u + (c & 31u) * 2u;	// 0..626, green weighted most
++}
++
++// Text on a colored fill: the theme's background or text color, whichever stands out more (no extra palette entry)
++static color_t badge_fg(color_t fill)
++{
++	color_t dark = ui_col.bg, light = ui_col.fg;
++	if (luma(dark) > luma(light)) {
++		dark = ui_col.fg;
++		light = ui_col.bg;
++	}
++	return luma(fill) >= 290 ? dark : light;
++}
++
++static int mode_badge(const font_t *f, int x, int y, int h, uint8_t mode, const char *word)
++{
++	color_t c = mode_color(mode);
++	return gfx_pill(f, x, y, h, word, badge_fg(c), c);
++}
++
++// A box with corners rounded to radius r
++static void round_box(int x, int y, int w, int h, int r, color_t c)
++{
++	if (2 * r > h)
++		r = h / 2;
++	for (int i = 0; i < r; i++) {
++		int k = 0, dy = 2 * (r - i) - 1;
++		while (k < r && (2 * (r - k) - 1) * (2 * (r - k) - 1) + dy * dy > 4 * r * r)
++			k++;
++		gfx_hline(x + k, y + i, w - 2 * k, c);
++		gfx_hline(x + k, y + h - 1 - i, w - 2 * k, c);
++	}
++	gfx_fill(x, y + r, w, h - 2 * r, c);
++}
++
++// The panel behind a channel: Refined fills the width, tinted green while receiving and red while sending in the Dark
++// theme, and underlines it in edge; Cards draws a rounded card bordered in edge. The inner margin for its content
++static int panel_surface(int y, int h, color_t edge, bool rx, bool tx)
++{
++	int w = gfx_width();
++	if (refined_ui()) {
++		color_t fill = sty_panel;
++		if (ui_theme == UI_THEME_DARK)
++			fill = tx ? RGB565(72, 20, 26) : rx ? RGB565(12, 56, 40) : sty_panel;
++		gfx_fill(0, y, w, h - 3, fill);
++		gfx_fill(0, y + h - 3, w, 3, edge);
++		return 4;
++	}
++	// Cards: the card's inside is the screen's background, so its text needs no second set of anti-aliased edge colors
++	round_box(0, y, w, h, 6, edge);
++	round_box(2, y + 2, w - 4, h - 4, 4, ui_col.bg);
++	return 6;
++}
++
++// A panel's first row, h high: what it is (zone, VFO) left and the mode right, a badge on Refined; on Cards a tab in
++// the mode's color across the card's top
++static void panel_header(int y, int h, const char *left, uint8_t mode, const char *word)
++{
++	const font_t *f = ui_layout.small;
++	int w = gfx_width(), ty = y + (h - f->h) / 2;
++	char fit[40];
++	if (cards_ui()) {
++		color_t c = mode_color(mode), fg = badge_fg(c);
++		round_box(2, y + 2, w - 4, h, 4, c);
++		gfx_fill(2, y + h - 2, w - 4, 4, ui_col.bg);
++		int rw = gfx_text_width(f, word);
++		gfx_text(f, w - 8 - rw, ty + 1, word, fg);
++		gfx_text_fit(f, left, w - 24 - rw, fit, sizeof fit);
++		gfx_text(f, 8, ty + 1, fit, fg);
++		return;
++	}
++	int bw = gfx_text_width(f, word) + 2 * (f->w >= 8 ? 4 : 3);
++	mode_badge(f, w - 4 - bw, y + 2, h - 4, mode, word);
++	gfx_text_fit(f, left, w - bw - 16, fit, sizeof fit);
++	gfx_text(f, 4, ty, fit, ui_col.dim);
++}
++#endif
++
+ 
+ // The mode word: AM where an FM channel or the VFO is received in AM (the air band); a channel of another kind
+ // (docs/spec/channel-modes.md) its kind's short name
+@@ -709,8 +845,10 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+ 		pfg = ui_col.pill_dark_fg;
+ 	// A filled strip (Settings > Display) draws on its own background in black, warnings in a dark shade that reads on
+ 	// it (accent_apply); the idle pill turns inverse on it, RX / TX / NO TX keep their colors and words (P5)
+-	bool filled = CONFIG_UI_COLOR && ui_strip_fill && gfx_bpp() != 1 && ui_theme != UI_THEME_BLACK_ORANGE;
+-	color_t sbg = filled ? ui_col.strip_bg : ui_col.bg, sfg = filled ? ui_col.pill_dark_fg : ui_col.fg;
++	// The panel styles keep their own strip: Refined's band, Cards' black
++	bool filled = CONFIG_UI_COLOR && ui_strip_fill && gfx_bpp() != 1 && ui_theme != UI_THEME_BLACK_ORANGE && !panel_ui();
++	color_t sbg = filled ? ui_col.strip_bg : refined_ui() ? sty_strip : ui_col.bg;
++	color_t sfg = filled ? ui_col.pill_dark_fg : ui_col.fg;
+ 	color_t swarn = filled ? ui_col.strip_warn : ui_col.warn;
+ 	if (filled && st == RS_IDLE) {
+ 		pbg = sfg;
+@@ -910,7 +1048,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+ 		return L->strip_h;
+ 	// Tall display: the title on its own row, underlined
+ 	int y = L->strip_h;
+-	gfx_fill(0, y, w, f->h + 2, ui_col.bg);
++	gfx_fill(0, y, w, f->h + 2, refined_ui() ? sty_panel : ui_col.bg);
+ 	#if CONFIG_UI_KAWAII
+ 	if (kawaii()) {
+ 		kawaii_card(0, y, w, f->h + 2, ui_col.hint_bg);
+@@ -918,8 +1056,8 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+ 		return y + f->h + 2;
+ 	}
+ 	#endif
+-	ui_draw_title(f, 0, y + 1, w, prefix, name, ui_col.fg);
+-	gfx_hline(0, y + f->h + 1, w, ui_col.line);
++	ui_draw_title(f, refined_ui() ? 4 : 0, y + 1, w, prefix, name, ui_col.fg);
++	gfx_hline(0, y + f->h + 1, w, refined_ui() ? ui_col.focus : ui_col.line);
+ 	return y + f->h + 2;
+ }
+ 
+@@ -1455,8 +1593,9 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
+ #include "fonts/classic_digits.inc"
+ #endif
+ 
+-// Shared by Home and the digital call screens; never truncate the numeric frequency.
+-static int factory_frequency(uint32_t hz, int y, int limit, color_t color)
++// Shared by Home and the digital call screens; never truncate the numeric frequency. With draw false only the row's
++// end is worked out (a panel's height before what is on it)
++static int factory_frequency_at(uint32_t hz, int y, int limit, color_t color, bool draw)
+ {
+ #if CONFIG_UI_KAWAII && CONFIG_FONT_AA && CONFIG_FONT_XL
+ 	if (factory_ui_enabled() && y + classic_digits.h <= limit) {
+@@ -1466,14 +1605,22 @@ static int factory_frequency(uint32_t hz, int y, int limit, color_t color)
+ 		sb_freq(&b, hz);
+ 		int w = gfx_width(), fw = gfx_text_width(&classic_digits, buf);
+ 		if (fw <= w) {
+-			gfx_text(&classic_digits, (w - fw) / 2, y, buf, color);
++			if (draw)
++				gfx_text(&classic_digits, (w - fw) / 2, y, buf, color);
+ 			return y + classic_digits.h + 3;
+ 		}
+ 	}
++#else
++	(void)hz; (void)limit; (void)color; (void)draw;
+ #endif
+ 	return y;
+ }
+ 
++static int factory_frequency(uint32_t hz, int y, int limit, color_t color)
++{
++	return factory_frequency_at(hz, y, limit, color, true);
++}
++
+ // The frequency being typed on Home: MHz digits, then decimals, with blanks for the next digits.
+ static void home_entry_text(const ui_state_t *s, char *buf, size_t len)
+ {
+@@ -4119,12 +4266,34 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+ #endif
+ 
+     gfx_clear(ui_col.bg);
+-    int y = ui_draw_top(v, s, v->vfo ? "VFO" : NULL, v->vfo || s->home_no_zone ? NULL : v->zone_name) + 2;
++    uint32_t hz = tx ? radio_tx_frequency(v) : v->ch.rx_hz;
++    bool pan = panel_ui();
++    int y, panel_end = 0;
++    if (pan) {
++        // The channel on a panel: a header row (zone or VFO, the mode), then the rows below, which the panel's height
++        // adds up first: name, frequency, meter, power and air detail
++        int top = ui_draw_top(v, s, NULL, NULL) + 2, hh = sm->h + 6;
++        int pad = refined_ui() ? 4 : 6;
++        gfx_inset_x(pad, pad);
++        int ny = top + hh + (v->vfo ? 0 : md->h + 2);
++        int fy = s->entry ? ny : factory_frequency_at(hz, ny, L->hint_y - 6 * sm->h, ui_col.fg, false);
++        if (fy == ny)
++            fy = ny + md->h + 2;
++        int ph = fy - top + sm->h + 3 + 2 * sm->h + 6;
++        gfx_inset_x(0, 0);
++        panel_end = top + ph;
++        panel_surface(top, ph, tx ? ui_col.tx : receiving ? ui_col.rx : ui_col.focus, receiving, tx);
++        panel_header(top, hh, v->vfo ? "VFO" : s->home_no_zone ? "" : v->zone_name, v->ch.mode, mode_word(v));
++        gfx_inset_x(pad, pad);
++        w = gfx_width();
++        y = top + hh;
++    } else {
++        y = ui_draw_top(v, s, v->vfo ? "VFO" : NULL, v->vfo || s->home_no_zone ? NULL : v->zone_name) + 2;
++    }
+     if (!v->vfo) {
+         sb_init(&b, buf, sizeof buf); sb_u32(&b, v->channel_number, 1); sb_chr(&b, ' '); sb_str(&b, v->ch.name);
+         y = call_line(md, y, buf, ui_col.fg) + 2;
+     }
+-    uint32_t hz = tx ? radio_tx_frequency(v) : v->ch.rx_hz;
+     int next = s->entry ? y : factory_frequency(hz, y, L->hint_y - 6 * sm->h, tx ? ui_col.tx : receiving ? ui_col.rx : ui_col.fg);
+     if (next == y) {
+         if (s->entry) home_entry_text(s, buf, sizeof buf);
+@@ -4141,7 +4310,8 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+     gfx_text(sm, w - tw, y, buf, ui_col.fg);
+     draw_meter(0, y + sm->h / 4, w - tw - sm->w, sm->h / 2, dbm ? dbm : -140);
+     y += sm->h + 3;
+-    sb_init(&b, buf, sizeof buf); sb_str(&b, mode_word(v)); sb_str(&b, "  ");
++    sb_init(&b, buf, sizeof buf);
++    if (!pan) { sb_str(&b, mode_word(v)); sb_str(&b, "  "); }	// a panel's badge says the mode
+     if (v->am || v->ch.rx_only) sb_str(&b, "RX only");
+     else sb_str(&b, ui_power_name(v->power, radio_tx_frequency(v)));
+ #if CONFIG_DMR
+@@ -4151,7 +4321,13 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+ #endif
+     y = call_line(sm, y, buf, ui_col.dim);
+     y = call_line(sm, y, detail, ui_col.dim) + 2;
+-    gfx_hline(0, y, w, ui_col.line); y += 3;
++    if (pan) {
++        gfx_inset_x(4, 4);	// below the panel: the same margin as Refined's
++        w = gfx_width();
++        y = panel_end + 4;
++    } else {
++        gfx_hline(0, y, w, ui_col.line); y += 3;
++    }
+     // Fixed target and caller rows: no movement as a call starts or ends.
+     sb_init(&b, buf, sizeof buf);
+     if (!analog) sb_str(&b, "To ");
+@@ -4210,6 +4386,7 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+             }
+         }
+     }
++    gfx_inset_x(0, 0);
+     ui_draw_banner(s);
+     ui_draw_bottom(s, tx && !data ? TR(CALL_HINT_RELEASE_PTT, "Release PTT to stop") : home_hint(v, s));
+     return true;
+@@ -4908,13 +5085,40 @@ static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i,
+     bool sel = s->dual.sel == i, tx = sel && v->state == RS_TX, rx = !tx && p->rx;
+     color_t c = tx ? ui_col.tx : rx ? ui_col.rx : ui_col.fg;
+     char buf[64], fit[64]; sbuf_t b;
+-    gfx_fill(0, y, sm->w + 4, sm->h, sel || rx ? c : ui_col.line);
+-    gfx_text(sm, 2, y, i ? "B" : "A", sel || rx ? ui_col.bg : ui_col.fg);
+-    sb_init(&b, buf, sizeof buf); sb_str(&b, ui_mode_name(p->mode));
++    bool pan = panel_ui();
++    color_t zone_c = ui_col.warn;
++    if (pan) {
++        // The selected pane (or the one a call is on) on a panel; Cards gives the other a plain card. The letter tag
++        // in the panel's edge color, the mode a badge
++        color_t edge = tx ? ui_col.tx : rx ? ui_col.rx : sel ? ui_col.focus : ui_col.line;
++        int pad = 4;
++        if (sel || rx || cards_ui())
++            pad = panel_surface(y, h, edge, rx, tx);
++        gfx_inset_x(pad, pad);
++        w = gfx_width();
++        y += cards_ui() ? 3 : 1;
++        end -= cards_ui() ? 3 : 4;
++        zone_c = ui_col.dim;
++        color_t tag = sel || rx ? edge : ui_col.idle;
++        gfx_pill(sm, 0, y, sm->h, i ? "B" : "A", badge_fg(tag), tag);
++    } else {
++        gfx_fill(0, y, sm->w + 4, sm->h, sel || rx ? c : ui_col.line);
++        gfx_text(sm, 2, y, i ? "B" : "A", sel || rx ? ui_col.bg : ui_col.fg);
++    }
++    sb_init(&b, buf, sizeof buf);
++    if (!pan) sb_str(&b, ui_mode_name(p->mode));
+     sb_str(&b, tx ? " TX" : rx ? " RX" : sel ? " PTT" : p->busy ? " Busy" : "");
+     sb_chr(&b, ' ');
+     sb_str(&b, p->tx_hz ? ui_power_name(p->power, p->tx_hz) : "RX only");
+     int right = gfx_text_width(sm, buf), x = sm->w + 8;
++    if (pan) {
++        x = sm->w + 2 * (sm->w >= 8 ? 4 : 3) + 4;
++        const char *mw = ui_mode_name(p->mode);
++        int bw = gfx_text_width(sm, mw) + 2 * (sm->w >= 8 ? 4 : 3);
++        mode_badge(sm, w - bw, y, sm->h, p->mode, mw);
++        right += bw + sm->w / 2;
++        gfx_text(sm, w - right, y, buf, c);
++    } else
+     gfx_text(sm, w - right, y, buf, c);
+     if (p->tx_voice_lock || (rx && p->rx_voice_lock)) x = draw_voice_lock(sm, x, y, ui_col.priv);
+     gfx_text_fit(sm, p->vfo ? "VFO" : p->name, w - right - x - 3, fit, sizeof fit);
+@@ -4925,7 +5129,7 @@ static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i,
+     if (right) gfx_text(sm, w - right, y, buf, ui_col.chnum);
+     if (!s->home_no_zone || p->vfo) {
+         gfx_text_fit(sm, p->zone, w - right - 4, fit, sizeof fit);
+-        gfx_text(sm, 0, y, fit, ui_col.warn);
++        gfx_text(sm, 0, y, fit, zone_c);
+     }
+     y += sm->h + 1;
+     uint32_t hz = tx ? radio_tx_frequency(v) : p->rx_hz;
+@@ -4957,6 +5161,7 @@ static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i,
+     int my = end - sm->h;
+     gfx_text(sm, w - right, my, buf, ui_col.dim);
+     draw_meter(0, my + 1, w - right - 4, sm->h - 2, dbm ? dbm : -140);
++    gfx_inset_x(0, 0);
+ }
+ #endif
+ 
+@@ -4970,7 +5175,8 @@ void ui_draw_home_dual(const radio_view_t *v, const ui_state_t *s)
+     if (factory_ui_enabled() && gfx_width() >= 200 && gfx_height() >= 300 && !s->home_compact_dual) {
+         int top = L->strip_h + 2, gap = 4, ph = (L->hint_y - top - gap) / 2;
+         factory_dual_pane(v, s, 0, top, ph);
+-        gfx_hline(0, top + ph + gap / 2, w, ui_col.focus);
++        if (!panel_ui())	// panels part the two themselves
++            gfx_hline(0, top + ph + gap / 2, w, ui_col.focus);
+         factory_dual_pane(v, s, 1, top + ph + gap, ph);
+     } else
+ #endif
+@@ -5432,23 +5638,35 @@ static void kawaii_grid(const ui_list_t *l, int y, int bottom)
+ #endif
+ 
+ #include "factory_hub_art.inc"
+-static __attribute__((noinline)) int factory_hub_icon(int x, int y, int row_h, char num, bool focus, color_t fg)
++static int hub_art_index(char num)
+ {
+-    unsigned idx;
+     switch (num) {
+-    case '1': idx = 0; break;
+-    case '2': idx = 1; break;
+-    case '3': idx = 2; break;
+-    case '4': idx = 4; break;
+-    case '5': idx = 5; break;
+-    case '6': idx = 6; break;
+-    case '7': idx = 3; break;
+-    default: return x;
++    case '1': return 0;
++    case '2': return 1;
++    case '3': return 2;
++    case '4': return 4;
++    case '5': return 5;
++    case '6': return 6;
++    case '7': return 3;
++    default: return -1;
+     }
++}
++
++static void hub_art(int x, int y, unsigned idx, int sz, bool focus, color_t fg);
++
++static __attribute__((noinline)) int factory_hub_icon(int x, int y, int row_h, char num, bool focus, color_t fg)
++{
++    int idx = hub_art_index(num);
++    if (idx < 0) return x;
+     int sz = row_h - 2;
+     if (sz > 24) sz = 24;
+     if (sz < 10) return x;
+-    y += (row_h - sz) / 2;
++    hub_art(x, y + (row_h - sz) / 2, (unsigned)idx, sz, focus, fg);
++    return x + sz + 3;
++}
++
++static __attribute__((noinline)) void hub_art(int x, int y, unsigned idx, int sz, bool focus, color_t fg)
++{
+     for (int yy = 0; yy < sz; yy++) {
+         int sy = (2 * yy + 1) * 24 / (2 * sz);
+         for (int xx = 0; xx < sz; xx++) {
+@@ -5469,9 +5687,64 @@ static __attribute__((noinline)) int factory_hub_icon(int x, int y, int row_h, c
+             gfx_pixel(x + xx, y + yy, c);
+         }
+     }
+-    return x + sz + 3;
+ }
+ 
++#if CONFIG_UI_KAWAII
++// Classic Refined's main menu: the hub's destinations as tiles, three a row, each with its Classic icon (twice its size
++// where the tile has room), its name and its number key. Focus moves through them as through the list: the same keys
++static void refined_grid(const ui_list_t *l, int y, int bottom)
++{
++	const ui_layout_t *L = &ui_layout;
++	int w = gfx_width(), gap = 3, cols = 3, rows = (l->count + cols - 1) / cols;
++	int tw = (w - (cols + 1) * gap) / cols, th = (bottom - y - (rows + 1) * gap) / rows;
++	if (th > 96)
++		th = 96;
++	if (l->top != NULL)
++		*l->top = 0;
++	// One font for every name: the largest all of them fit (a name still too long is shortened)
++	const font_t *lf = L->small;
++	for (uint16_t i = 0; i < l->count; i++) {
++		ui_item_t it = {0};
++		l->item(i, &it);
++		while (lf != &font_aa_6x12 && gfx_text_width(lf, it.label) > tw - 4)
++			lf = lf == L->small ? L->tiny : &font_aa_6x12;
++	}
++	for (uint16_t i = 0; i < l->count; i++) {
++		ui_item_t it = {0};
++		l->item(i, &it);
++		int x = gap + (i % cols) * (tw + gap), ty = y + gap + (i / cols) * (th + gap);
++		bool focus = i == l->focus;
++		if (focus) {
++			round_box(x, ty, tw, th, 6, ui_col.focus);
++			round_box(x + 2, ty + 2, tw - 4, th - 4, 4, sty_panel);
++		} else {
++			round_box(x, ty, tw, th, 6, sty_strip);
++		}
++		color_t fg = (it.flags & UI_ITEM_WARN) ? ui_col.warn : (it.flags & UI_ITEM_DIM) ? ui_col.dim : ui_col.fg;
++		int idx = hub_art_index(it.num);
++		int icon = idx < 0 ? 0 : th >= 48 + lf->h + 10 ? 48 : 24;
++		int iy = ty + (th - icon - (icon ? 4 : 0) - lf->h) / 2;
++		if (icon)
++			hub_art(x + (tw - icon) / 2, iy, (unsigned)idx, icon, false, fg);
++		char fit[48];
++		gfx_text_fit(lf, it.label, tw - 4, fit, sizeof fit);
++		gfx_text(lf, x + (tw - gfx_text_width(lf, fit)) / 2, iy + icon + (icon ? 4 : 0), fit, fg);
++		char key[2] = { it.num, 0 };
++		if (it.num)
++			gfx_text(L->tiny, x + tw - L->tiny->w - 5, ty + 3, key, ui_col.dim);
++	}
++}
++
++static bool hub_list(const ui_list_t *l)
++{
++	ui_item_t it = {0};
++	if (l->count == 0 || l->count > 9 || l->body != NULL)
++		return false;
++	l->item(0, &it);
++	return (it.flags & UI_ITEM_FACTORY_HUB) != 0;
++}
++#endif
++
+ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
+ {
+ 	const ui_layout_t *L = &ui_layout;
+@@ -5486,6 +5759,12 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
+ 		row_h += 6;
+ #endif
+ #if CONFIG_UI_KAWAII
++	if (refined_ui() && l->grid && hub_list(l)) {
++		refined_grid(l, y, y_end);
++		ui_draw_banner(s);
++		ui_draw_bottom(s, l->hint);
++		return;
++	}
+ 	if (kawaii() && l->grid && l->body == NULL && l->count > 0) {
+ 		kawaii_grid(l, y, y_end);
+ 		ui_draw_banner(s);
+@@ -5553,6 +5832,12 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
+ 				x = 19;
+ 			}
+ 		}
++		if (cards_ui()) {
++			gfx_fill(0, ry, w, row_h, ui_col.bg);
++			round_box(1, ry + 1, w - 2, row_h - 2, 5,
++				focus ? (it.flags & UI_ITEM_EDIT) ? ui_col.warn : ui_col.focus : sty_panel);
++			x = 6;
++		}
+ #endif
+ 		if (gfx_bpp() == 1 && !focus)
+ 			x = gfx_text(f, 0, ry + pad, " ", fg);
+@@ -5577,7 +5862,7 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
+ 		if (kawaii() && x + gfx_text_width(f, it.label) + gfx_text_width(f, val) + f->w / 2 + 1 > w - 8)
+ 			rf = L->tiny;
+ #endif
+-		row_text(rf, x, ry + (row_h - rf->h) / 2, w - (kawaii() ? 8 : 0), it.label, val, fg, vfg,
++		row_text(rf, x, ry + (row_h - rf->h) / 2, w - (kawaii() ? 8 : cards_ui() ? 6 : 0), it.label, val, fg, vfg,
+ 			(it.flags & UI_ITEM_PREVIEW) != 0);
+ 	}
+ 	// Scroll marks: more above / below
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 5d35a9c..c8a566f 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -513,7 +513,9 @@ typedef enum {
+ } ui_setting_t;
+ 
+ // UI_SET_CLASSIC_STYLE values. Keep the stored values for Pink and RadioFoundry.
+-enum { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYLE_CENTERED, UI_STYLE_FACTORY, UI_STYLE_COUNT };
++// Classic Refined and Cards follow Factory Classic: they are its layout on panels (ui_screens.c)
++enum { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYLE_CENTERED, UI_STYLE_FACTORY, UI_STYLE_REFINED, UI_STYLE_CARDS,
++	UI_STYLE_COUNT };
+ 
+ // UI_SET_ACCENT values: the theme's own highlight (blue), or one of seven. Color displays only
+ enum {
+diff --git a/docs/spec/ui.md b/docs/spec/ui.md
+index bd18594..114a3cf 100644
+--- a/docs/spec/ui.md
++++ b/docs/spec/ui.md
+@@ -97,6 +97,16 @@ bar; those settings are dimmed without changing their saved values. Pink artwork
+ selected; the centered and Factory Classic layouts keep their geometry. Selecting another theme restores the
+ chosen visual style and colors. The Night theme remains red.
+ Emergency alerts keep the black background and orange text; the emergency label, caller and alarm remain present.
++Classic Refined and Cards keep the Factory Classic layout and everything it shows, and draw the channel on a panel.
++The panel's first row names the zone (or VFO) and carries the mode as a badge in the mode's color (DMR green, P25
++blue, NXDN amber, YSF purple, M17 pink, D-STAR cyan, FM gray; one color in the Night, Black/orange and High contrast
++themes). Classic Refined fills the panel across the width, underlined in the highlight color, green while receiving
++and red while transmitting; in the Dark theme its palette is navy and the panel itself turns dark green or red. Its
++status strip and hint row sit on their own band, screen titles on the panel color, and the hub's destinations are
++tiles three to a row with their number keys. Cards draws a rounded card with a tab in the mode's color and lists as
++rounded rows. In dual watch the selected pane (or the one receiving) is the panel; Cards gives both panes a card.
++Both styles keep at most about ten solid colors on a screen so the 4 bpp panel's 16 palette entries keep room for
++anti-aliased text, and they draw their own status strip, so Filled status bar does not change it.
+ Centered Home uses the standard boot artwork and themes. On large color panels, it centers the zone, channel and
+ talk target where they fit, gives the status strip more height, and draws a thicker highlight divider. Its larger
+ battery and signal icons give way when unread or lock indicators need space. The Zone name on Home setting applies
+diff --git a/docs/user/06-home-screen.md b/docs/user/06-home-screen.md
+index 7058b50..1fbc056 100644
+--- a/docs/user/06-home-screen.md
++++ b/docs/user/06-home-screen.md
+@@ -35,6 +35,11 @@ channel and talk target on single-channel Home, a highlighted divider, and large
+ 
+ <img src="../ux/home-centered.png" width="220" alt="Centered Home with a DMR channel and its current zone">
+ 
++**Classic Refined** and **Cards** (same menu) show what Factory Classic shows on a panel: the zone or VFO and the
++mode in its own color at the top, then the channel, its frequency, the signal meter and its details. The panel turns
++green while a call comes in and red while you transmit. Classic Refined uses a navy palette in the Dark theme and
++shows the main menu as tiles you open with their number keys; Cards draws rounded cards and list rows.
++
+ ## Hint row messages
+ 
+ The hint row changes with the situation. What the **Back** key does is always at the right end of the row, above the
+diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
+index bb491e3..5f65970 100644
+--- a/docs/user/17-settings.md
++++ b/docs/user/17-settings.md
+@@ -64,7 +64,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
+ | Theme | Dark, Light, High contrast, Night (red), Black/orange | Dark | The screen colors. Black/orange gives black backgrounds with orange text and numbers, including menus. It uses a plain status bar and its own highlight and Home colors; the previous choices return when another theme is selected. Not on radios with a monochrome screen | Works |
+ | Highlight color | Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink | Default | The color of the selected row or tile and of the channel number on Home. Not on radios with a monochrome screen | Works |
+ | Filled status bar | On, Off | On | Fills the top status line with the highlight color (light gray with Default, white in the high-contrast theme) and draws its text black. Not on radios with a monochrome screen | Works |
+-| Visual style | Pink, RadioFoundry, Centered Home | Pink | Available on supported large color screens. Centered Home uses the existing themes and emphasizes the channel and talk target | Works |
++| Visual style | Pink, RadioFoundry, Centered Home, Factory Classic, Classic Refined, Cards | Pink | Available on supported large color screens. Centered Home uses the existing themes and emphasizes the channel and talk target. Classic Refined and Cards show the Factory Classic information on a panel with a colored mode badge; Classic Refined also shows the main menu as tiles | Works |
+ | Large text | On, Off | Off | Home shows only the status line, the channel and the talk target, large | Works |
+ | Large channel name | On, Off | Off | On Pink Home, emphasizes a stored channel’s name and keeps the frequency visible | Works |
+ | Zone name on Home | On, Off | On | Shows the active zone when there is room. The VFO still shows its frequency information. | Works |
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 15f4c95..0e1534d 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -888,6 +888,11 @@ uiFlowTestClassicRam: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
+ check-classic-ui: uiFlowTestClassic
+ 	./uiFlowTestClassic --classic
+ 
++# uiSim with the visual styles (Factory Classic, Classic Refined, Cards: the script token style:N picks one), for
++# screenshots at the DM-32UV's geometry: ./uiSimClassic --geom 240x320i10x5 --scale 2 --script "style:4" --out x.png
++uiSimClassic: uiSim.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
++	$(CC) $(UIFLAGS) -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_M17=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_HOTSPOT_M17=1 $(CLASSIC_DSTAR_FLAGS) -o $@ uiSim.c $(UIAPP) $(CLASSIC_DSTAR) $(if $(CLASSIC_DSTAR),$(CORE)/aprs/aprs_fmt.c,) -lz -lm
++
+ uiFlowTest: uiFlowTest.c $(UIDEPS)
+ 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
+ 
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 57440e1..4593b34 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -4348,6 +4348,15 @@ static bool run_token(char *t, char *err, size_t len)
+ 		advance(200);
+ 		return true;
+ 	}
++#if CONFIG_UI_KAWAII
++	if (strcmp(t, "style") == 0 && arg != NULL) {	// Settings > Display > Visual style: a UI_STYLE_* number
++		int v = atoi(arg);
++		ui_svc_setting_set(UI_SET_CLASSIC_STYLE, v);
++		ui_apply_setting(UI_SET_CLASSIC_STYLE, v);
++		advance(200);
++		return true;
++	}
++#endif
+ 	if (strcmp(t, "battery") == 0 && arg != NULL) {
+ 		battery = (uint8_t)atoi(arg);
+ 		advance(1100);
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index eeaafd1..2e473dc 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -2757,6 +2757,64 @@ static void factory_wiresx_checks(void)
+ #endif
+ }
+ 
++// Classic Refined and Cards: chosen from Settings > Display > Visual style, kept over a restart, and the Factory Classic
++// screens on their panels with nothing cut or overlapping: Home on DMR and FM, a call, PTT, the VFO, dual watch, the
++// hub's tiles and keys, a settings list
++static void panel_style_checks(void)
++{
++	static const char *const sizes[] = { "240x320", "240x320i10x5" };
++	static const struct { unsigned style; const char *name; } styles[] = {
++		{ UI_STYLE_REFINED, "Classic_Refined" }, { UI_STYLE_CARDS, "Cards" } };
++	static const struct { const char *what, *script; } screens[] = {
++		{ "Home DMR", "expect:shows=453.625 expect:shows=DMR" },
++		{ "Home FM", "down expect:shows=147.060 expect:shows=FM" },
++		{ "call", "rx:9991234,91,g expect:shows=Q1ABC" },
++		{ "PTT", "pttdown expect:shows=TX pttup wait:1500" },
++		{ "VFO", "ok 4 up ok expect:shows=VFO" },
++		{ "dual watch", "quick 7 ctx 3 5 ok wait:3000 tune:b rx:9991234,91,g wait:500 expect:shows=444.500" },
++		{ "hub", "ok expect:shows=Contacts expect:shows=Settings" },
++		{ "hub key", "ok 7 expect:shows=Sound" },
++		// Every digital mode idle (its access field) and receiving (its caller), as Factory Classic shows them
++		{ "P25", "dlmode:p25 expect:shows=NAC expect:shows=P25 p25rx:3101234,7 expect:shows=3101234" },
++		{ "NXDN", "dlmode:nxdn expect:shows=RAN expect:shows=NXDN nxdnrx:22,3100 expect:shows=3100" },
++		{ "YSF", "dlmode:ysf expect:shows=DG-ID ysfrx:K1ABC expect:shows=K1ABC" },
++		{ "M17", "dlmode:m17 expect:shows=CAN expect:shows=M17 m17rx:N0CALL,M17TEST,5 expect:shows=N0CALL" },
++#if CONFIG_DSTAR
++		{ "D-STAR", "dlmode:dstar expect:shows=D-STAR dstarmessage:HELLO expect:shows=N0CALL expect:shows=HELLO" },
++#endif
++	};
++	for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; g++) {
++		for (unsigned k = 0; k < sizeof styles / sizeof styles[0]; k++) {
++			char err[240] = "", issues[1][160], script[160];
++			sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++			snprintf(script, sizeof script, "ok 7 2 down down down down down down down down expect:shows=Visual_style "
++				 "ok %s ok expect:shows=%s long:back wait:2000", styles[k].style == UI_STYLE_REFINED ? "ok ok" :
++				 "ok ok ok", styles[k].name);
++			if (!sim_run(script, err, sizeof err) || (unsigned)ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != styles[k].style ||
++			    !sim_run("reboot battery:100 expect:shows=100%", err, sizeof err) ||
++			    (unsigned)ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != styles[k].style) {
++				printf("FAIL %s selection/reboot [%s]: %s\n", styles[k].name, sizes[g], err);
++				fails++;
++				continue;
++			}
++			for (unsigned i = 0; i < sizeof screens / sizeof screens[0]; i++) {
++				sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++				ui_svc_setting_set(UI_SET_CLASSIC_STYLE, styles[k].style);
++				ui_apply_setting(UI_SET_CLASSIC_STYLE, styles[k].style);
++				if (!sim_run(screens[i].script, err, sizeof err)) {
++					printf("FAIL %s %s [%s]: %s\n", styles[k].name, screens[i].what, sizes[g], err);
++					fails++;
++				} else if (sim_layout_issues(issues, 1) != 0) {
++					printf("FAIL %s %s layout [%s]: %s\n", styles[k].name, screens[i].what, sizes[g], issues[0]);
++					fails++;
++				}
++			}
++			printf("# %s selection, reboot and %u screens passed [%s]\n", styles[k].name,
++			       (unsigned)(sizeof screens / sizeof screens[0]), sizes[g]);
++		}
++	}
++}
++
+ static void factory_dual_zone_checks(void)
+ {
+ #if CONFIG_DUAL_WATCH
+@@ -3034,7 +3092,8 @@ static void scan_and_dv_checks(void)
+ // call's CAN and call signs, nothing of DMR's (Factory Classic changes only the strip's icons)
+ static void hotspot_m17_style_checks(void)
+ {
+-	static const unsigned styles[] = { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYLE_CENTERED, UI_STYLE_FACTORY };
++	static const unsigned styles[] = { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYLE_CENTERED, UI_STYLE_FACTORY,
++		UI_STYLE_REFINED, UI_STYLE_CARDS };
+ 	for (size_t i = 0; i < sizeof styles / sizeof styles[0]; i++) {
+ 		char err[256] = "";
+ 		sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
+@@ -3065,6 +3124,7 @@ int main(int argc, char **argv)
+ 	factory_digital_checks();
+ 	factory_wiresx_checks();
+ 	factory_dual_zone_checks();
++	panel_style_checks();
+ #if CONFIG_HOTSPOT_M17
+ 	hotspot_m17_style_checks();
+ #endif
+@@ -3091,6 +3151,7 @@ int main(int argc, char **argv)
+ 	centered_home_checks();
+ 	factory_classic_checks();
+ 	factory_menu_icon_checks();
++	panel_style_checks();
+ #if CONFIG_HOTSPOT_M17
+ 	hotspot_m17_style_checks();
+ #endif
