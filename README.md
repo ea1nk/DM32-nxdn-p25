@@ -95,13 +95,14 @@ no new fonts. On-radio testing is still pending.
 
 ### VFO con P1 y P2
 
-En la pantalla de inicio, **P1** y **P2** recorren las zonas y, después de la última, llegan al **VFO**. **P2** desde
-la última zona o **P1** desde la primera lo abren, y la siguiente pulsación vuelve a la primera o a la última zona.
-En el VFO, teclea la frecuencia como siempre: si está entre 88 y 108 MHz suena por el receptor de FM comercial. Las
-teclas asignadas a **Next zone** o **Prev zone** siguen recorriendo solo las zonas.
+En la pantalla de inicio, **P1** y **P2** (pulsadas o mantenidas) recorren las zonas y, después de la última, llegan
+al **VFO**. **P2** desde la última zona o **P1** desde la primera lo abren, y la siguiente pulsación vuelve a la
+primera o a la última zona. En el VFO, teclea la frecuencia como siempre: si está entre 88 y 108 MHz suena por el
+receptor de FM comercial. En **Settings > Keys**, P1 y P2 con el valor por defecto aparecen como **Zona ant./VFO** y
+**Zona sig./VFO**. Las teclas asignadas a **Next zone** o **Prev zone** siguen recorriendo solo las zonas.
 
-**English.** On Home, **P1** and **P2** step through the zones and, past the last one, to the **VFO**. Type a
-frequency there as usual; one in the broadcast band plays on the broadcast FM receiver.
+**English.** On Home, **P1** and **P2** (pressed or held) step through the zones and, past the last one, to the
+**VFO**. Type a frequency there as usual; one in the broadcast band plays on the broadcast FM receiver.
 
 ### Copiar ajustes entre dos DM-32UV
 
