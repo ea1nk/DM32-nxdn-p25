@@ -85,6 +85,8 @@ radio está pendiente.
 
 ![Clásico refinado (arriba) y Tarjetas (abajo): inicio, recepción, doble escucha y menú](docs/panel-styles.png)
 
+Más capturas, de cada modo y pantalla: [docs/estilos](docs/estilos/README.md).
+
 **English.** **Settings → Display → Visual style** adds **Classic Refined** and **Cards**. Both show what Factory
 Classic shows, on a panel headed by the zone and a mode badge in the mode's color; the panel turns green while
 receiving and red while transmitting. Classic Refined uses a navy palette in the Dark theme and shows the main menu
