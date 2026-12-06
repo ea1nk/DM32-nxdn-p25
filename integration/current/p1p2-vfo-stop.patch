@@ -1,5 +1,5 @@
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 5734290..7ebff3f 100644
+index 4aee7d1..fcdbc31 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -302,6 +302,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
@@ -14,7 +14,7 @@ index 5734290..7ebff3f 100644
  #: core/ui/ui_app.c
  msgctxt "VFO_TOAST_COPIED"
  msgid "Copied to VFO"
-@@ -2102,11 +2107,6 @@ msgctxt "UNIT_CH"
+@@ -2112,11 +2117,6 @@ msgctxt "UNIT_CH"
  msgid " ch"
  msgstr " can"
  
@@ -26,7 +26,7 @@ index 5734290..7ebff3f 100644
  #: core/ui/ui_menus.c
  msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
  msgid "The VFO has no channel list"
-@@ -5142,6 +5142,16 @@ msgctxt "HINT_0_9_OPEN_BACK"
+@@ -5202,6 +5202,16 @@ msgctxt "HINT_0_9_OPEN_BACK"
  msgid "0-9 open  Back"
  msgstr "0-9 abrir  Atrás"
  
@@ -41,10 +41,10 @@ index 5734290..7ebff3f 100644
 +msgstr "Zona sig./VFO"
 +
  #: core/ui/ui_menus.c
- msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
- msgid "Talk permit tone: not in this build"
+ msgctxt "SET_WHY_PRIVACY_VFO_AES"
+ msgid "The VFO uses its own: NXDN AES"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index f9ea641..72a8a69 100644
+index 101e340..45098dd 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -302,6 +302,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
@@ -59,7 +59,7 @@ index f9ea641..72a8a69 100644
  #: core/ui/ui_app.c
  msgctxt "VFO_TOAST_COPIED"
  msgid "Copied to VFO"
-@@ -2102,11 +2107,6 @@ msgctxt "UNIT_CH"
+@@ -2112,11 +2117,6 @@ msgctxt "UNIT_CH"
  msgid " ch"
  msgstr " can"
  
@@ -71,7 +71,7 @@ index f9ea641..72a8a69 100644
  #: core/ui/ui_menus.c
  msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
  msgid "The VFO has no channel list"
-@@ -5142,6 +5142,16 @@ msgctxt "HINT_0_9_OPEN_BACK"
+@@ -5202,6 +5202,16 @@ msgctxt "HINT_0_9_OPEN_BACK"
  msgid "0-9 open  Back"
  msgstr "0-9 ouvrir  Retour"
  
@@ -86,10 +86,10 @@ index f9ea641..72a8a69 100644
 +msgstr "Zone suiv./VFO"
 +
  #: core/ui/ui_menus.c
- msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
- msgid "Talk permit tone: not in this build"
+ msgctxt "SET_WHY_PRIVACY_VFO_AES"
+ msgid "The VFO uses its own: NXDN AES"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 3736796..ebf4d9f 100644
+index 9703060..4cc1785 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -302,6 +302,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
@@ -104,7 +104,7 @@ index 3736796..ebf4d9f 100644
  #: core/ui/ui_app.c
  msgctxt "VFO_TOAST_COPIED"
  msgid "Copied to VFO"
-@@ -2102,11 +2107,6 @@ msgctxt "UNIT_CH"
+@@ -2112,11 +2117,6 @@ msgctxt "UNIT_CH"
  msgid " ch"
  msgstr " can"
  
@@ -116,7 +116,7 @@ index 3736796..ebf4d9f 100644
  #: core/ui/ui_menus.c
  msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
  msgid "The VFO has no channel list"
-@@ -5142,6 +5142,16 @@ msgctxt "HINT_0_9_OPEN_BACK"
+@@ -5202,6 +5202,16 @@ msgctxt "HINT_0_9_OPEN_BACK"
  msgid "0-9 open  Back"
  msgstr "0-9 apri  Indietro"
  
@@ -131,10 +131,10 @@ index 3736796..ebf4d9f 100644
 +msgstr "Zona succ./VFO"
 +
  #: core/ui/ui_menus.c
- msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
- msgid "Talk permit tone: not in this build"
+ msgctxt "SET_WHY_PRIVACY_VFO_AES"
+ msgid "The VFO uses its own: NXDN AES"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 45f2ce3..2fbae4d 100644
+index bb642f8..9a8fc68 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -304,6 +304,11 @@ msgctxt "ZONE_TOAST_ONLY_ONE"
@@ -149,7 +149,7 @@ index 45f2ce3..2fbae4d 100644
  #: core/ui/ui_app.c
  msgctxt "VFO_TOAST_COPIED"
  msgid "Copied to VFO"
-@@ -2104,11 +2109,6 @@ msgctxt "UNIT_CH"
+@@ -2114,11 +2119,6 @@ msgctxt "UNIT_CH"
  msgid " ch"
  msgstr " 信道"
  
@@ -161,7 +161,7 @@ index 45f2ce3..2fbae4d 100644
  #: core/ui/ui_menus.c
  msgctxt "ZONE_TOAST_VFO_NO_CHANNEL_LIST"
  msgid "The VFO has no channel list"
-@@ -5144,6 +5144,16 @@ msgctxt "HINT_0_9_OPEN_BACK"
+@@ -5204,6 +5204,16 @@ msgctxt "HINT_0_9_OPEN_BACK"
  msgid "0-9 open  Back"
  msgstr "0-9 打开  返回"
  
@@ -176,13 +176,13 @@ index 45f2ce3..2fbae4d 100644
 +msgstr "下一区域/VFO"
 +
  #: core/ui/ui_menus.c
- msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
- msgid "Talk permit tone: not in this build"
+ msgctxt "SET_WHY_PRIVACY_VFO_AES"
+ msgid "The VFO uses its own: NXDN AES"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 9de42e7..eb7317a 100644
+index 207bfed..5e2674e 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -1060,6 +1060,7 @@ static void zone_go(uint16_t zi, bool home)
+@@ -1063,6 +1063,7 @@ static void zone_go(uint16_t zi, bool home)
  {
  	static zone_t z;	// large (80 channels): not on the task's stack
  	static char msg[CODEPLUG_NAME_LEN + 12];
@@ -190,7 +190,7 @@ index 9de42e7..eb7317a 100644
  	if (view->vfo)
  		radio_req_vfo(false);
  	radio_req_zone(zi);
-@@ -1071,18 +1072,63 @@ static void zone_go(uint16_t zi, bool home)
+@@ -1074,18 +1075,63 @@ static void zone_go(uint16_t zi, bool home)
  	ui_toast(msg);
  }
  
@@ -257,7 +257,7 @@ index 9de42e7..eb7317a 100644
  }
  
  // Copy to VFO (quick tile 4 on a channel, the Copy to VFO key): what is in effect on the channel becomes the VFO's
-@@ -1319,11 +1365,11 @@ bool ui_home_key(const input_event_t *ev)
+@@ -1322,11 +1368,11 @@ bool ui_home_key(const input_event_t *ev)
  		return true;
  	case ACT_USER_1:
  	case ACT_USER_4:
@@ -271,7 +271,7 @@ index 9de42e7..eb7317a 100644
  		return true;
  	case ACT_USER_3:
  		radio_req_power(1);	// power cycle (information-architecture.md 7.1)
-@@ -2572,6 +2618,7 @@ void ui_app_init(void)
+@@ -2596,6 +2642,7 @@ void ui_app_init(void)
  	roams_known = false;
  #endif
  	view = &view_none;
@@ -280,10 +280,10 @@ index 9de42e7..eb7317a 100644
  	ui_st.volbar = -1;
  #if CONFIG_VOLUME_BAR
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 4fb6767..19fd03e 100644
+index 9a2e868..65abdff 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -9464,8 +9464,9 @@ static const set_item_t *set_item_at(uint16_t i)
+@@ -9735,8 +9735,9 @@ static const set_item_t *set_item_at(uint16_t i)
  }
  
  #if CONFIG_KEY_ASSIGN
@@ -295,7 +295,7 @@ index 4fb6767..19fd03e 100644
  static const char *home_key_default(uint8_t id, int32_t v)
  {
  	uint8_t k = (uint8_t)(id - UI_SET_KEY_FIRST);
-@@ -9477,10 +9478,13 @@ static const char *home_key_default(uint8_t id, int32_t v)
+@@ -9748,10 +9749,13 @@ static const char *home_key_default(uint8_t id, int32_t v)
  		if (board.keymap[i].bit != bit)
  			continue;
  		uint8_t a = (k & 1u) ? board.keymap[i].long_action : board.keymap[i].short_action;
@@ -312,7 +312,7 @@ index 4fb6767..19fd03e 100644
  	return NULL;
  }
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index f7b7af8..83bd1c1 100644
+index 84ca568..03870fd 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
 @@ -216,6 +216,13 @@ restart.
@@ -330,10 +330,10 @@ index f7b7af8..83bd1c1 100644
  
  ### Copy a channel to the VFO
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index b9aad70..de61254 100644
+index 1275a3f..d9e581f 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -3109,6 +3109,35 @@ static void hotspot_m17_style_checks(void)
+@@ -3143,6 +3143,35 @@ static void hotspot_m17_style_checks(void)
  }
  #endif
  
@@ -369,7 +369,7 @@ index b9aad70..de61254 100644
  int main(int argc, char **argv)
  {
      (void)argc; (void)argv;
-@@ -3135,6 +3164,9 @@ int main(int argc, char **argv)
+@@ -3169,6 +3198,9 @@ int main(int argc, char **argv)
  	black_orange_checks();
  #endif
  	scan_and_dv_checks();

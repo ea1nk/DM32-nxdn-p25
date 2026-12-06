@@ -63,10 +63,10 @@ index 57e995a..7da272d 100644
  int gfx_bpp(void);
  const void *gfx_framebuffer(void);
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 2e2dcb2..5734290 100644
+index e54010f..4aee7d1 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -4357,6 +4357,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
+@@ -4407,6 +4407,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
  msgid "Centered Home"
  msgstr "Inicio centrado"
  
@@ -83,7 +83,7 @@ index 2e2dcb2..5734290 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_THEME_DARK"
  msgid "Dark"
-@@ -5162,6 +5172,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
+@@ -5262,6 +5272,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
  msgid "Night theme: red only"
  msgstr "Tema noche: solo rojo"
  
@@ -96,10 +96,10 @@ index 2e2dcb2..5734290 100644
  msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
  msgid "Mic gain: not in this build"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index a874514..f9ea641 100644
+index 8db05c2..101e340 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -4357,6 +4357,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
+@@ -4407,6 +4407,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
  msgid "Centered Home"
  msgstr "Accueil centré"
  
@@ -116,7 +116,7 @@ index a874514..f9ea641 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_THEME_DARK"
  msgid "Dark"
-@@ -5162,6 +5172,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
+@@ -5262,6 +5272,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
  msgid "Night theme: red only"
  msgstr "Thème nuit : rouge seul"
  
@@ -129,10 +129,10 @@ index a874514..f9ea641 100644
  msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
  msgid "Mic gain: not in this build"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index fb65147..3736796 100644
+index 2d15b04..9703060 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -4357,6 +4357,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
+@@ -4407,6 +4407,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
  msgid "Centered Home"
  msgstr "Home centrata"
  
@@ -149,7 +149,7 @@ index fb65147..3736796 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_THEME_DARK"
  msgid "Dark"
-@@ -5162,6 +5172,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
+@@ -5262,6 +5272,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
  msgid "Night theme: red only"
  msgstr "Tema notte: solo rosso"
  
@@ -162,10 +162,10 @@ index fb65147..3736796 100644
  msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
  msgid "Mic gain: not in this build"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index bf13177..45f2ce3 100644
+index 3a2bc48..bb642f8 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -4359,6 +4359,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
+@@ -4409,6 +4409,16 @@ msgctxt "SET_VALUE_STYLE_CENTERED"
  msgid "Centered Home"
  msgstr "主页中置"
  
@@ -182,7 +182,7 @@ index bf13177..45f2ce3 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_THEME_DARK"
  msgid "Dark"
-@@ -5164,6 +5174,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
+@@ -5264,6 +5274,11 @@ msgctxt "SET_WHY_NIGHT_RED_ONLY"
  msgid "Night theme: red only"
  msgstr "晚间主题：仅红色"
  
@@ -195,10 +195,10 @@ index bf13177..45f2ce3 100644
  msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"
  msgid "Mic gain: not in this build"
 diff --git a/core/ui/ui_dual.c b/core/ui/ui_dual.c
-index d07ad51..eafaf84 100644
+index 8cdebfe..4d28563 100644
 --- a/core/ui/ui_dual.c
 +++ b/core/ui/ui_dual.c
-@@ -332,7 +332,7 @@ static void pane_fill(uint8_t i)
+@@ -340,7 +340,7 @@ static void pane_fill(uint8_t i)
  	}
  #endif
  #if CONFIG_UI_KAWAII
@@ -208,10 +208,10 @@ index d07ad51..eafaf84 100644
          sb_str(&b, "T");
          if (ch.tx_tone.type == TONE_NONE) sb_chr(&b, '-'); else sb_tone(&b, &ch.tx_tone);
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index ec9ecb1..4fb6767 100644
+index f5e6179..9a2e868 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -8753,9 +8753,11 @@ static const tr_id_t n_backlight[] = { TRX(SET_VALUE_BACKLIGHT_5S_20S, "5s/20s")
+@@ -9015,9 +9015,11 @@ static const tr_id_t n_backlight[] = { TRX(SET_VALUE_BACKLIGHT_5S_20S, "5s/20s")
  };
  #if CONFIG_UI_COLOR
  #if CONFIG_UI_KAWAII
@@ -225,7 +225,7 @@ index ec9ecb1..4fb6767 100644
  #endif
  static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT,
  	UI_THEME_BLACK_ORANGE };
-@@ -9062,7 +9064,7 @@ static const set_item_t s_display[] = {
+@@ -9324,7 +9326,7 @@ static const set_item_t s_display[] = {
  		UI_SET_LABEL_FIRST),
  #endif
  #if CONFIG_UI_COLOR && CONFIG_UI_KAWAII
@@ -234,7 +234,7 @@ index ec9ecb1..4fb6767 100644
  		v_style, n_style),
  	TOGGLE(TRN(SET_LABEL_LARGE_CHANNEL_NAME, "Large channel name"), "Home Pink frequency name", UI_SET_HOME_NAME_FIRST),
  #endif
-@@ -9602,6 +9604,12 @@ static const char *set_why_not(const set_item_t *s)
+@@ -9978,6 +9980,12 @@ static const char *set_why_not(const set_item_t *s)
  		if ((s->id == UI_SET_ACCENT || s->id == UI_SET_HOME_TEXT_COLOR) &&
  		    ui_svc_setting_get(UI_SET_THEME) == UI_THEME_NIGHT)
  			return TR(SET_WHY_NIGHT_RED_ONLY, "Night theme: red only");
@@ -248,7 +248,7 @@ index ec9ecb1..4fb6767 100644
  	case UI_SET_VOX_LEVEL:
  	case UI_SET_VOX_TAIL_MS:
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index c7527e0..9ace040 100644
+index 14ad9ad..706d172 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
 @@ -39,6 +39,8 @@ ui_colors_t ui_col;
@@ -513,7 +513,7 @@ index c7527e0..9ace040 100644
  // The frequency being typed on Home: MHz digits, then decimals, with blanks for the next digits.
  static void home_entry_text(const ui_state_t *s, char *buf, size_t len)
  {
-@@ -4119,12 +4266,34 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+@@ -4121,12 +4268,34 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
  #endif
  
      gfx_clear(ui_col.bg);
@@ -550,7 +550,7 @@ index c7527e0..9ace040 100644
      int next = s->entry ? y : factory_frequency(hz, y, L->hint_y - 6 * sm->h, tx ? ui_col.tx : receiving ? ui_col.rx : ui_col.fg);
      if (next == y) {
          if (s->entry) home_entry_text(s, buf, sizeof buf);
-@@ -4141,7 +4310,8 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+@@ -4143,7 +4312,8 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
      gfx_text(sm, w - tw, y, buf, ui_col.fg);
      draw_meter(0, y + sm->h / 4, w - tw - sm->w, sm->h / 2, dbm ? dbm : -140);
      y += sm->h + 3;
@@ -560,7 +560,7 @@ index c7527e0..9ace040 100644
      if (v->am || v->ch.rx_only) sb_str(&b, "RX only");
      else sb_str(&b, ui_power_name(v->power, radio_tx_frequency(v)));
  #if CONFIG_DMR
-@@ -4151,7 +4321,13 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+@@ -4153,7 +4323,13 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
  #endif
      y = call_line(sm, y, buf, ui_col.dim);
      y = call_line(sm, y, detail, ui_col.dim) + 2;
@@ -575,7 +575,7 @@ index c7527e0..9ace040 100644
      // Fixed target and caller rows: no movement as a call starts or ends.
      sb_init(&b, buf, sizeof buf);
      if (!analog) sb_str(&b, "To ");
-@@ -4210,6 +4386,7 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+@@ -4212,6 +4388,7 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
              }
          }
      }
@@ -583,13 +583,13 @@ index c7527e0..9ace040 100644
      ui_draw_banner(s);
      ui_draw_bottom(s, tx && !data ? TR(CALL_HINT_RELEASE_PTT, "Release PTT to stop") : home_hint(v, s));
      return true;
-@@ -4908,13 +5085,40 @@ static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i,
+@@ -4910,13 +5087,40 @@ static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i,
      bool sel = s->dual.sel == i, tx = sel && v->state == RS_TX, rx = !tx && p->rx;
      color_t c = tx ? ui_col.tx : rx ? ui_col.rx : ui_col.fg;
      char buf[64], fit[64]; sbuf_t b;
 -    gfx_fill(0, y, sm->w + 4, sm->h, sel || rx ? c : ui_col.line);
 -    gfx_text(sm, 2, y, i ? "B" : "A", sel || rx ? ui_col.bg : ui_col.fg);
--    sb_init(&b, buf, sizeof buf); sb_str(&b, ui_mode_name(p->mode));
+-    sb_init(&b, buf, sizeof buf); sb_str(&b, (p->am ? "AM" : ui_mode_name(p->mode)));
 +    bool pan = panel_ui();
 +    color_t zone_c = ui_col.warn;
 +    if (pan) {
@@ -611,14 +611,14 @@ index c7527e0..9ace040 100644
 +        gfx_text(sm, 2, y, i ? "B" : "A", sel || rx ? ui_col.bg : ui_col.fg);
 +    }
 +    sb_init(&b, buf, sizeof buf);
-+    if (!pan) sb_str(&b, ui_mode_name(p->mode));
++    if (!pan) sb_str(&b, p->am ? "AM" : ui_mode_name(p->mode));
      sb_str(&b, tx ? " TX" : rx ? " RX" : sel ? " PTT" : p->busy ? " Busy" : "");
      sb_chr(&b, ' ');
      sb_str(&b, p->tx_hz ? ui_power_name(p->power, p->tx_hz) : "RX only");
      int right = gfx_text_width(sm, buf), x = sm->w + 8;
 +    if (pan) {
 +        x = sm->w + 2 * (sm->w >= 8 ? 4 : 3) + 4;
-+        const char *mw = ui_mode_name(p->mode);
++        const char *mw = p->am ? "AM" : ui_mode_name(p->mode);
 +        int bw = gfx_text_width(sm, mw) + 2 * (sm->w >= 8 ? 4 : 3);
 +        mode_badge(sm, w - bw, y, sm->h, p->mode, mw);
 +        right += bw + sm->w / 2;
@@ -627,7 +627,7 @@ index c7527e0..9ace040 100644
      gfx_text(sm, w - right, y, buf, c);
      if (p->tx_voice_lock || (rx && p->rx_voice_lock)) x = draw_voice_lock(sm, x, y, ui_col.priv);
      gfx_text_fit(sm, p->vfo ? "VFO" : p->name, w - right - x - 3, fit, sizeof fit);
-@@ -4925,7 +5129,7 @@ static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i,
+@@ -4927,7 +5131,7 @@ static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i,
      if (right) gfx_text(sm, w - right, y, buf, ui_col.chnum);
      if (!s->home_no_zone || p->vfo) {
          gfx_text_fit(sm, p->zone, w - right - 4, fit, sizeof fit);
@@ -636,7 +636,7 @@ index c7527e0..9ace040 100644
      }
      y += sm->h + 1;
      uint32_t hz = tx ? radio_tx_frequency(v) : p->rx_hz;
-@@ -4957,6 +5161,7 @@ static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i,
+@@ -4959,6 +5163,7 @@ static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i,
      int my = end - sm->h;
      gfx_text(sm, w - right, my, buf, ui_col.dim);
      draw_meter(0, my + 1, w - right - 4, sm->h - 2, dbm ? dbm : -140);
@@ -644,7 +644,7 @@ index c7527e0..9ace040 100644
  }
  #endif
  
-@@ -4970,7 +5175,8 @@ void ui_draw_home_dual(const radio_view_t *v, const ui_state_t *s)
+@@ -4972,7 +5177,8 @@ void ui_draw_home_dual(const radio_view_t *v, const ui_state_t *s)
      if (factory_ui_enabled() && gfx_width() >= 200 && gfx_height() >= 300 && !s->home_compact_dual) {
          int top = L->strip_h + 2, gap = 4, ph = (L->hint_y - top - gap) / 2;
          factory_dual_pane(v, s, 0, top, ph);
@@ -654,7 +654,7 @@ index c7527e0..9ace040 100644
          factory_dual_pane(v, s, 1, top + ph + gap, ph);
      } else
  #endif
-@@ -5432,23 +5638,35 @@ static void kawaii_grid(const ui_list_t *l, int y, int bottom)
+@@ -5434,23 +5640,35 @@ static void kawaii_grid(const ui_list_t *l, int y, int bottom)
  #endif
  
  #include "factory_hub_art.inc"
@@ -701,7 +701,7 @@ index c7527e0..9ace040 100644
      for (int yy = 0; yy < sz; yy++) {
          int sy = (2 * yy + 1) * 24 / (2 * sz);
          for (int xx = 0; xx < sz; xx++) {
-@@ -5469,9 +5687,64 @@ static __attribute__((noinline)) int factory_hub_icon(int x, int y, int row_h, c
+@@ -5471,9 +5689,64 @@ static __attribute__((noinline)) int factory_hub_icon(int x, int y, int row_h, c
              gfx_pixel(x + xx, y + yy, c);
          }
      }
@@ -767,7 +767,7 @@ index c7527e0..9ace040 100644
  void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
  {
  	const ui_layout_t *L = &ui_layout;
-@@ -5486,6 +5759,12 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
+@@ -5488,6 +5761,12 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
  		row_h += 6;
  #endif
  #if CONFIG_UI_KAWAII
@@ -780,7 +780,7 @@ index c7527e0..9ace040 100644
  	if (kawaii() && l->grid && l->body == NULL && l->count > 0) {
  		kawaii_grid(l, y, y_end);
  		ui_draw_banner(s);
-@@ -5553,6 +5832,12 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
+@@ -5555,6 +5834,12 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
  				x = 19;
  			}
  		}
@@ -793,7 +793,7 @@ index c7527e0..9ace040 100644
  #endif
  		if (gfx_bpp() == 1 && !focus)
  			x = gfx_text(f, 0, ry + pad, " ", fg);
-@@ -5577,7 +5862,7 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
+@@ -5579,7 +5864,7 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
  		if (kawaii() && x + gfx_text_width(f, it.label) + gfx_text_width(f, val) + f->w / 2 + 1 > w - 8)
  			rf = L->tiny;
  #endif
@@ -803,7 +803,7 @@ index c7527e0..9ace040 100644
  	}
  	// Scroll marks: more above / below
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 5d35a9c..c8a566f 100644
+index 9d7ff0f..ea2b761 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -513,7 +513,9 @@ typedef enum {
@@ -868,10 +868,10 @@ index bb491e3..5f65970 100644
  | Large channel name | On, Off | Off | On Pink Home, emphasizes a stored channel’s name and keeps the frequency visible | Works |
  | Zone name on Home | On, Off | On | Shows the active zone when there is room. The VFO still shows its frequency information. | Works |
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 15f4c95..0e1534d 100644
+index 1f6e390..46ea39e 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -888,6 +888,11 @@ uiFlowTestClassicRam: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
+@@ -909,6 +909,11 @@ uiFlowTestClassicRam: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
  check-classic-ui: uiFlowTestClassic
  	./uiFlowTestClassic --classic
  
@@ -884,10 +884,10 @@ index 15f4c95..0e1534d 100644
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
  
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 57440e1..4593b34 100644
+index 272dd53..6ffb97d 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -4348,6 +4348,15 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4351,6 +4351,15 @@ static bool run_token(char *t, char *err, size_t len)
  		advance(200);
  		return true;
  	}
@@ -904,10 +904,10 @@ index 57440e1..4593b34 100644
  		battery = (uint8_t)atoi(arg);
  		advance(1100);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index eeaafd1..b9aad70 100644
+index d4504e7..1275a3f 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -2757,6 +2757,64 @@ static void factory_wiresx_checks(void)
+@@ -2791,6 +2791,64 @@ static void factory_wiresx_checks(void)
  #endif
  }
  
@@ -972,7 +972,7 @@ index eeaafd1..b9aad70 100644
  static void factory_dual_zone_checks(void)
  {
  #if CONFIG_DUAL_WATCH
-@@ -2935,7 +2993,7 @@ static void m17_metadata_checks(void)
+@@ -2969,7 +3027,7 @@ static void m17_metadata_checks(void)
  #endif
  			const char *end = "expect:hides=N0CALL";
  #if CONFIG_UI_KAWAII
@@ -981,7 +981,7 @@ index eeaafd1..b9aad70 100644
  #endif
              if (!sim_run("dlmode:m17 m17rx:N0CALL,M17TEST,5 expect:shows=N0CALL expect:shows=M17TEST expect:shows=CAN_5 m17rxend", err, sizeof err) ||
                  !sim_run(end, err, sizeof err)) {
-@@ -3034,7 +3092,8 @@ static void scan_and_dv_checks(void)
+@@ -3068,7 +3126,8 @@ static void scan_and_dv_checks(void)
  // call's CAN and call signs, nothing of DMR's (Factory Classic changes only the strip's icons)
  static void hotspot_m17_style_checks(void)
  {
@@ -991,7 +991,7 @@ index eeaafd1..b9aad70 100644
  	for (size_t i = 0; i < sizeof styles / sizeof styles[0]; i++) {
  		char err[256] = "";
  		sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
-@@ -3065,6 +3124,7 @@ int main(int argc, char **argv)
+@@ -3099,6 +3158,7 @@ int main(int argc, char **argv)
  	factory_digital_checks();
  	factory_wiresx_checks();
  	factory_dual_zone_checks();
@@ -999,7 +999,7 @@ index eeaafd1..b9aad70 100644
  #if CONFIG_HOTSPOT_M17
  	hotspot_m17_style_checks();
  #endif
-@@ -3091,6 +3151,7 @@ int main(int argc, char **argv)
+@@ -3125,6 +3185,7 @@ int main(int argc, char **argv)
  	centered_home_checks();
  	factory_classic_checks();
  	factory_menu_icon_checks();
