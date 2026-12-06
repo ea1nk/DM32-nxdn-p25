@@ -80,8 +80,8 @@ canal seleccionado (o el que recibe) va sobre el panel.
 Ambos usan como mucho unos diez colores por pantalla, para que quepan en la paleta de 16 colores de la pantalla
 junto al suavizado de las letras. No añaden fuentes. Ocupan unos 3 KB de flash y 8 bytes de RAM, y no cambian la
 pila de la interfaz. Dibujan su propia barra de estado, así que la opción *Filled status bar* queda atenuada
-mientras están activos. Las capturas salen del simulador del firmware con la geometría del DM-32UV; la prueba en la
-radio está pendiente.
+mientras están activos. Las capturas salen del simulador del firmware con la geometría del DM-32UV. Ambos estilos
+están probados en un DM-32UV real.
 
 ![Clásico refinado (arriba) y Tarjetas (abajo): inicio, recepción, doble escucha y menú](docs/panel-styles.png)
 
@@ -91,7 +91,7 @@ Más capturas, de cada modo y pantalla: [docs/estilos](docs/estilos/README.md).
 Classic shows, on a panel headed by the zone and a mode badge in the mode's color; the panel turns green while
 receiving and red while transmitting. Classic Refined uses a navy palette in the Dark theme and shows the main menu
 as numbered tiles; Cards draws rounded cards and list rows. They add about 3 KB of flash and 8 bytes of RAM, with
-no new fonts. On-radio testing is still pending.
+no new fonts. Both are tested on a real DM-32UV.
 
 ### VFO con P1 y P2
 
@@ -99,7 +99,8 @@ En la pantalla de inicio, **P1** y **P2** (pulsadas o mantenidas) recorren las z
 al **VFO**. **P2** desde la última zona o **P1** desde la primera lo abren, y la siguiente pulsación vuelve a la
 primera o a la última zona. En el VFO, teclea la frecuencia como siempre: si está entre 88 y 108 MHz suena por el
 receptor de FM comercial. En **Settings > Keys**, P1 y P2 con el valor por defecto aparecen como **Zona ant./VFO** y
-**Zona sig./VFO**. Las teclas asignadas a **Next zone** o **Prev zone** siguen recorriendo solo las zonas.
+**Zona sig./VFO**. Las teclas asignadas a **Next zone** o **Prev zone** siguen recorriendo solo las zonas. Probado en
+un DM-32UV real.
 
 **English.** On Home, **P1** and **P2** (pressed or held) step through the zones and, past the last one, to the
 **VFO**. Type a frequency there as usual; one in the broadcast band plays on the broadcast FM receiver.

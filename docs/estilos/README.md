@@ -10,8 +10,7 @@ canal sobre un panel:
 Se eligen en la radio en **Settings → Display → Visual style**, junto a los estilos que ya había.
 
 > Las capturas salen del simulador del propio firmware con la geometría del DM-32UV: 240×320 píxeles, los 16
-> colores de su pantalla y el bisel que tapa los bordes. En la radio se verán prácticamente igual. La prueba en el
-> equipo real está pendiente.
+> colores de su pantalla y el bisel que tapa los bordes. Ambos estilos están probados en un DM-32UV real.
 
 | | Clásico refinado | Tarjetas | Factory Classic (antes) |
 |---|---|---|---|
