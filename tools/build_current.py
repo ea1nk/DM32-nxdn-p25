@@ -385,6 +385,8 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-lcd-bus-timing.patch', cwd=tree)
 	# Gap 0: plain stores, no cycle counter read per byte (about half the transfer time at gap 0 with it)
 	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-lcd-fast-path.patch', cwd=tree)
+	# APRS: Mute packets keeps the speaker off on the APRS frequency while decoding goes on (upstream issue #271)
+	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-rx-mute.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
