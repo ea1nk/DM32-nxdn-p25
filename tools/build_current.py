@@ -394,6 +394,10 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-rx-mute.patch', cwd=tree)
 	# P1 / P2 on Home: past the VFO, the GPS pages and the APRS stations heard while they are in use
 	run('git', 'apply', '--binary', PATCH_DIR / 'p1p2-gps-aprs-stops.patch', cwd=tree)
+	# Code review of the Dec 7 sync: Mute packets moved off the YSF position bit, AUTO keeps the receiver through alerts
+	# and resumes after a retune, its mappings saved as a storage job, the detected mode on Home for an AUTO memory,
+	# the channel editor's RX only restored past AUTO
+	run('git', 'apply', '--binary', PATCH_DIR / 'review-fixes-dec07.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 

@@ -50,8 +50,11 @@ for t in $UI $CORE; do
 done
 make check-classic-ui > "$LOGS/check-classic-ui.log" 2>&1 || { echo "FAIL check-classic-ui"; fail=1; }
 cd "$ROOT/build/current" || exit 1
-python3 tools/i18n.py --check --allow-pending 2>&1 | tail -1 || fail=1
-python3 tools/check_doc_links.py 2>&1 | tail -1 || fail=1
+# Each check's own exit status (through a pipe, tail's would count)
+python3 tools/i18n.py --check --allow-pending > "$LOGS/check-i18n.log" 2>&1 || { echo "FAIL i18n"; fail=1; }
+tail -1 "$LOGS/check-i18n.log"
+python3 tools/check_doc_links.py > "$LOGS/check-doc-links.log" 2>&1 || { echo "FAIL doc links"; fail=1; }
+tail -1 "$LOGS/check-doc-links.log"
 
 if [ $fail -eq 0 ]; then
 	echo "all checks passed"
