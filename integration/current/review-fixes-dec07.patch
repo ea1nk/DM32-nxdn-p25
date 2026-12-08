@@ -11,10 +11,10 @@ index 877d19b..067a2b8 100644
  
  void position_load(const settings_t *s)
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 921d7c2..0ca5f60 100644
+index 4afcba6..a1bfe1f 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -10308,8 +10308,11 @@ static bool monitor_stop(radio_sm_t *sm, uint32_t now_ms)
+@@ -10310,8 +10310,11 @@ static bool monitor_stop(radio_sm_t *sm, uint32_t now_ms)
  static void monitor_command(radio_sm_t *sm, int32_t cmd, uint32_t now_ms)
  {
  	if (cmd == RADIO_MONITOR_STOP) {
@@ -27,7 +27,7 @@ index 921d7c2..0ca5f60 100644
  		return;
  	}
  	struct mc_session *s = &sm->monitor_session;
-@@ -11045,7 +11048,8 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -11047,7 +11050,8 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  		monitor_command(sm, req->arg, now_ms);
  		return;
  	}
@@ -37,7 +37,7 @@ index 921d7c2..0ca5f60 100644
  		if (req->type == RREQ_MONITOR) {
  			monitor_listen_key(sm, req->arg == 1, now_ms);
  			return;
-@@ -12653,6 +12657,8 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -12655,6 +12659,8 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
  		monitor_tick(sm, now_ms);
  		return;
  	}
@@ -47,14 +47,13 @@ index 921d7c2..0ca5f60 100644
  	    !radio_listen_band(sm->view.ch.rx_hz) && !sm->standby && !sm->hotspot && !sm->ptt) {
  		uint32_t hz = sm->view.ch.rx_hz;
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index aa065cb..acf5057 100644
+index a4cc61c..5334020 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -238,6 +238,18 @@ static inline bool radio_auto_navigation(radio_req_type_t type)
- 		return false;
+@@ -239,12 +239,24 @@ static inline bool radio_auto_navigation(radio_req_type_t type)
  	}
  }
-+
+ 
 +// What AUTO takes without giving up the receiver: alerts and the volume, which change nothing on air or on the
 +// channel (an AUTO channel can stay selected for hours, unlike the scan tool)
 +static inline bool radio_auto_alert(radio_req_type_t type)
@@ -66,10 +65,19 @@ index aa065cb..acf5057 100644
 +		return false;
 +	}
 +}
++
+ // What the request gate (radio_task.c send) lets through while a monitor session blocks transmitting: the session's
+ // own commands, settings, power, the Monitor key (it opens the speaker on a held signal, monitor_listen_key) and,
+-// for AUTO, navigation. A TX producer waits for Stop instead of keying the restored channel
++// for AUTO, navigation, alerts and the volume. A TX producer waits for Stop instead of keying the restored channel
+ static inline bool radio_monitor_gate_passes(radio_req_type_t type, bool auto_navigation)
+ {
+-	return (auto_navigation && radio_auto_navigation(type)) || type == RREQ_MONITOR_SCAN || type == RREQ_MONITOR ||
++	return (auto_navigation && (radio_auto_navigation(type) || radio_auto_alert(type))) || type == RREQ_MONITOR_SCAN || type == RREQ_MONITOR ||
+ 	       type == RREQ_SETTINGS || type == RREQ_POWER_OFF || type == RREQ_STANDBY;
+ }
  #endif
- 
- // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
-@@ -328,6 +340,7 @@ typedef struct {
+@@ -337,6 +349,7 @@ typedef struct {
  	uint32_t monitor_probe_ms, monitor_clock;
  	uint32_t monitor_hold_clear_ms;
  	bool auto_suspended, auto_voice_header;
@@ -77,20 +85,6 @@ index aa065cb..acf5057 100644
  	uint32_t auto_evidence_ms, auto_control_count;
  	uint16_t monitor_saved_number;
  	uint8_t monitor_probe, monitor_fm_polls;
-diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index b256f6e..aca07af 100644
---- a/core/radio/radio_task.c
-+++ b/core/radio/radio_task.c
-@@ -139,7 +139,8 @@ static bool send(const radio_req_t *req, TickType_t wait)
- 	// A producer that arrives before Stop finishes must not wait behind Stop
- 	// in the queue and key the restored channel.
- 	if (board.radio->monitor_tx_blocked != NULL && board.radio->monitor_tx_blocked() &&
--	    !(__atomic_load_n(&auto_navigation_enabled, __ATOMIC_ACQUIRE) && radio_auto_navigation(req->type)) &&
-+	    !(__atomic_load_n(&auto_navigation_enabled, __ATOMIC_ACQUIRE) &&
-+	      (radio_auto_navigation(req->type) || radio_auto_alert(req->type))) &&
- 	    req->type != RREQ_MONITOR_SCAN && req->type != RREQ_SETTINGS &&
- 	    req->type != RREQ_POWER_OFF && req->type != RREQ_STANDBY)
- 		return false;
 diff --git a/core/settings/settings.c b/core/settings/settings.c
 index fd7ba7f..1ad7cf8 100644
 --- a/core/settings/settings.c
@@ -384,7 +378,7 @@ index 6822ecd..bdd8edc 100644
 -An optional site record starts with its control frequency in little-endian Hz, followed by up to eight eight-byte entries. An entry contains the receive frequency (u32), grant channel (u16), protocol (1 DMR, 2 P25 FDMA, 3 NXDN) and a zero reserved byte. The radio checks the full control frequency before using a record. Entries never configure transmit parameters.
 +An optional site record starts with its control frequency in little-endian Hz, followed by up to eight eight-byte entries. An entry contains the receive frequency (u32), grant channel (u16), protocol (1 DMR, 2 P25 FDMA, 3 NXDN) and a zero reserved byte. The radio checks the full control frequency before using a record. Entries never configure transmit parameters. The site screen writes an entry as a storage job, like any other codeplug write: with another firmware's codeplug loaded the radio asks first, and a full record reports "Couldn't save the RX mapping". After the write the receiver tunes again and uses the new entry.
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index dcb53f7..ca392ef 100644
+index 289aece..669b934 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -4474,6 +4474,10 @@ void radio_req_dmr_focus(uint32_t id, bool p)
@@ -427,7 +421,7 @@ index dcb53f7..ca392ef 100644
  }
  static void test_saved_auto_grant(void)
  {
-@@ -13798,6 +13824,37 @@ static void test_auto_digital(void)
+@@ -13798,6 +13824,40 @@ static void test_auto_digital(void)
  	CHECK(!sm.monitor_session.owns_rx && !scan_hw_rx_only && sm.view.vfo && sm.view.ch.mode == RADIO_MODE_FM);
  	CHECK(sm.view.ch.rx_hz == T3_RX_HZ);
  }
@@ -445,6 +439,9 @@ index dcb53f7..ca392ef 100644
 +	req(RREQ_MODE, RADIO_MODE_AUTO);
 +	run(130);
 +	CHECK(sm.monitor_session.owns_rx && sm.view.monitor_scan.auto_digital);
++	// The radio task's gate passes them under AUTO only
++	CHECK(radio_monitor_gate_passes(RREQ_BEEP, true) && radio_monitor_gate_passes(RREQ_VOLUME_HOLD, true) &&
++	      !radio_monitor_gate_passes(RREQ_BEEP, false) && !radio_monitor_gate_passes(RREQ_PTT, true));
 +	req(RREQ_VOLUME_HOLD, 1);
 +	req(RREQ_BEEP, BEEP_KEY);
 +	req(RREQ_VOLUME, 3);
@@ -465,7 +462,7 @@ index dcb53f7..ca392ef 100644
  #endif
  
  static void test_monitor_control(void)
-@@ -14377,6 +14434,7 @@ int main(int argc, char **argv)
+@@ -14389,6 +14449,7 @@ int main(int argc, char **argv)
  #if CONFIG_DMR_TRUNK_TX
  	test_auto_maps();
  	test_saved_auto_grant();
