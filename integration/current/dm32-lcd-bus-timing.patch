@@ -1,8 +1,8 @@
 diff --git a/boards/dm32/board.c b/boards/dm32/board.c
-index 6978931..7051a72 100644
+index b5f307f..b924083 100644
 --- a/boards/dm32/board.c
 +++ b/boards/dm32/board.c
-@@ -154,6 +154,9 @@ const board_t board = {
+@@ -157,6 +157,9 @@ const board_t board = {
  #endif
  	.system = &hrc_system,
  	.chip_reg = dm32_chip_reg,
@@ -30,10 +30,10 @@ index 6fa0b11..2a6343a 100644
  # Call history, WIRES-X and UI zone scratch share the SRAM above the codec tables with voice replay.
  MCU_DEFS += -DUI_RECENT_SECTION='".ui_recent"' -DYSF_WX_SECTION='".ysf_wiresx"' -DUI_ZONE_WORK_SECTION='".ui_zone_work"'
 diff --git a/boards/dm32/diag_dm32.c b/boards/dm32/diag_dm32.c
-index 986a18e..a2f2f09 100644
+index d2c7f74..b867c92 100644
 --- a/boards/dm32/diag_dm32.c
 +++ b/boards/dm32/diag_dm32.c
-@@ -54,6 +54,26 @@ bool dm32_diag_line(uint8_t i, char *buf, uint8_t len)
+@@ -81,6 +81,26 @@ bool dm32_diag_line(uint8_t i, char *buf, uint8_t len)
  	i -= HRC_DMR_DIAG_LINES;
  #endif
  	out_t o = { buf, buf + len - 1 };
@@ -60,7 +60,7 @@ index 986a18e..a2f2f09 100644
  	dm32_radio_diag_t d;
  	switch (i) {
  	case 0:
-@@ -239,6 +259,7 @@ bool dm32_diag_line(uint8_t i, char *buf, uint8_t len)
+@@ -269,6 +289,7 @@ bool dm32_diag_line(uint8_t i, char *buf, uint8_t len)
  
  void dm32_diag_reset(void)
  {
@@ -465,7 +465,7 @@ index 436736a..4a8754c 100644
  const hal_display_t dm32_display = {
  	.inset_top = CONFIG_DISPLAY_INSET_TOP, .inset_bottom = CONFIG_DISPLAY_INSET_BOTTOM,
 diff --git a/boards/dm32/dm32.h b/boards/dm32/dm32.h
-index d5db264..9a52079 100644
+index 59c49ff..454057e 100644
 --- a/boards/dm32/dm32.h
 +++ b/boards/dm32/dm32.h
 @@ -24,7 +24,7 @@ extern const hal_input_t dm32_input;
@@ -512,10 +512,10 @@ index d5db264..9a52079 100644
  
  #include "config.h"
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index f9b5137..c2f81c9 100644
+index 4628440..b39bca9 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
-@@ -905,6 +905,9 @@ static void rx_sleep(bool sleep)
+@@ -987,6 +987,9 @@ static void rx_sleep(bool sleep)
  // frames and this one don't mix
  bool dm32_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool write)
  {
@@ -526,10 +526,10 @@ index f9b5137..c2f81c9 100644
  	if (write && monitor_tx_blocked())
  		return false;
 diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
-index 9a92afd..a50d47a 100644
+index 4b85e75..35560a5 100644
 --- a/docs/spec/hardware-dm32.md
 +++ b/docs/spec/hardware-dm32.md
-@@ -303,7 +303,7 @@ Bank interrupt vectors: GPIO B = 46, GPIO A = 47, GPIO C = 49.
+@@ -304,7 +304,7 @@ Bank interrupt vectors: GPIO B = 46, GPIO A = 47, GPIO C = 49.
  | 0x10 | configuration; RadioFoundry writes 0x303 |
  | 0x28 | bit 0 enable (set), bit 1 ready (poll until 1 after enabling) |
  
@@ -538,7 +538,7 @@ index 9a92afd..a50d47a 100644
  
  ### 3.11 USB controller (present on the SoC, not usable on the DM-32UV)
  
-@@ -659,6 +659,41 @@ Reset: NRESET high, wait 120 ms, low, 120 ms, high, 120 ms. Then:
+@@ -660,6 +660,41 @@ Reset: NRESET high, wait 120 ms, low, 120 ms, high, 120 ms. Then:
  
  Inverse video is done by toggling 0x21 / 0x20 with 10 ms around it.
  
@@ -580,8 +580,8 @@ index 9a92afd..a50d47a 100644
  ---
  
  ## 8. FD6818 RF transceiver
-@@ -682,7 +717,7 @@ Three-wire serial, bit-banged on GPIO: CS = 0x18 (active low), clock = 0x07, dat
- Registers 0x65 / 0x67 are not read by the radio's own firmware (unverified: its S-meter may be fake).
+@@ -685,7 +720,7 @@ The receive status poll uses the previous sample while the FD6818 is in TX. It r
+ as the chip returns to RX, including the receive intervals between DMR bursts.
  
  The debug link's CHIP_REG ([debuglink.md 3.24](debuglink.md#324-chip_reg)) reaches the FD6818 as chip 0, page 0,
 -registers 0x00-0x7F: `rfoundry_debug.py reg 0 0x67` reads the RSSI word.
@@ -589,7 +589,7 @@ index 9a92afd..a50d47a 100644
  
  ### 8.2 Register tables (address: high byte, low byte)
  
-@@ -1519,7 +1554,7 @@ Runs on a radio: `docs/testing/dm32-bringup.md` is the bring-up checklist and li
+@@ -1523,7 +1558,7 @@ Runs on a radio: `docs/testing/dm32-bringup.md` is the bring-up checklist and li
  | Timers | 1: RTOS tick (1 kHz); 2: free-running cycle clock (microseconds, `hal_millis`); 3: DMR PA one-shot; 4: APRS AFSK, tops up the prompt FIFO every 2 ms while sending | `platform/hrc7000/time.c`, `platform/hrc7000/dmr_glue.c`, `platform/hrc7000/hrc_afsk.c` |
  | RTOS | FreeRTOS, port from the T-HEAD CK802 one: 17-word frame (r0-r13, r15, PSR, PC), switch at interrupt exit or by `vPortYield` | `platform/hrc7000/freertos/` |
  | Host link | UART0 115200 (divisor 46): debug link, CPS, MMDVM hotspot, PPP. Receive by interrupt into a 1,024-byte ring, transmit by polling. No USB: the radio has no USB data port (the USB-C socket is on the battery pack and only charges it; 3.11), so `CONFIG_USB=n`, `CONFIG_HOSTLINK=y` | `platform/hrc7000/uart.c` |

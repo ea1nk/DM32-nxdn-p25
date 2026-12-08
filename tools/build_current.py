@@ -381,6 +381,25 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', '-C1', PATCH_DIR / ('auto-digital-dstar.patch' if dstar else 'auto-digital-nodstar.patch'), cwd=tree)
 	run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'auto-mappings.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-gps-beacon.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-fm-noise-scale.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dual-am-ysf-dgid.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-grant-diagnostics.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-trunk-scrambler-rx.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'morse-send-key-tone.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-rx-mute.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'monitor-analog-listen.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'squelch-default-quick-menu.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dtmf-sidetone.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-hotspot-rx-padding.patch', cwd=tree)
+	# P25 Phase 1: receive Motorola patch grants through the configured talkgroup filter.
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-motorola-patch-rx.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-defer-keyed-rx-status.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'cps-bulk-dmr-privacy.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'cps-protected-backup.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-ignore-stale-voice-terminator.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-encrypted-voice-rx.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-fm-dmr-setup.patch', cwd=tree)
+	# --- This fork's patches, after upstream's ---
 	# Visual styles Classic Refined and Cards: the Factory Classic layout on panels with a badge per mode
 	run('git', 'apply', '--binary', PATCH_DIR / 'panel-styles.patch', cwd=tree)
 	# P1 / P2 on Home step past the last zone to the VFO
@@ -390,8 +409,6 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-lcd-bus-timing.patch', cwd=tree)
 	# Gap 0: plain stores, no cycle counter read per byte (about half the transfer time at gap 0 with it)
 	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-lcd-fast-path.patch', cwd=tree)
-	# APRS: Mute packets keeps the speaker off on the APRS frequency while decoding goes on (upstream issue #271)
-	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-rx-mute.patch', cwd=tree)
 	# P1 / P2 on Home: past the VFO, the GPS pages and the APRS stations heard while they are in use
 	run('git', 'apply', '--binary', PATCH_DIR / 'p1p2-gps-aprs-stops.patch', cwd=tree)
 	# Code review of the Dec 7 sync: Mute packets moved off the YSF position bit, AUTO keeps the receiver through alerts

@@ -31,11 +31,8 @@ cd build/current/tests/host || exit 1
 UI="uiFlowTest uiFlowTestClassic uiFlowTestDstar uiFlowTestNoColor settingsTest gfxTest gfxTestZh st7789Test debuglinkTest"
 CORE="aprsTest aprsRadioTest aprsRadioMdcTest radioCoreTestMonitor radioCoreTestCw radioCoreTestMonitorCw
 	radioCoreTestCwAprs cwAudioTest hrc7000FmRxTest uiSignalToolsTest radioFeaturesTest radioFeaturesTestNoDual
-	radioCoreTest radioCoreTestYsf radioCoreTestP25 radioCoreTestP25T p25Test"
-# radioListenBandsTest and its Monitor variant abort on macOS until upstream fixes #274 (PR #275); run them on Linux
-if [ "$(uname)" != Darwin ]; then
-	CORE="$CORE radioListenBandsTest radioListenBandsTestMonitor"
-fi
+	radioCoreTest radioCoreTestYsf radioCoreTestP25 radioCoreTestP25T p25Test radioListenBandsTest
+	radioListenBandsTestMonitor"
 if ! make -j8 $UI $CORE > "$LOGS/check-tests-build.log" 2>&1; then
 	echo "FAIL building the host tests (see $LOGS/check-tests-build.log)"
 	grep -E "No rule|error:" "$LOGS/check-tests-build.log" | head -5

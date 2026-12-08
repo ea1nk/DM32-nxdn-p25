@@ -11,10 +11,10 @@ index 877d19b..067a2b8 100644
  
  void position_load(const settings_t *s)
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index d1762b0..bc39609 100644
+index 921d7c2..0ca5f60 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -10289,8 +10289,11 @@ static bool monitor_stop(radio_sm_t *sm, uint32_t now_ms)
+@@ -10308,8 +10308,11 @@ static bool monitor_stop(radio_sm_t *sm, uint32_t now_ms)
  static void monitor_command(radio_sm_t *sm, int32_t cmd, uint32_t now_ms)
  {
  	if (cmd == RADIO_MONITOR_STOP) {
@@ -27,17 +27,17 @@ index d1762b0..bc39609 100644
  		return;
  	}
  	struct mc_session *s = &sm->monitor_session;
-@@ -10991,7 +10994,8 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -11045,7 +11048,8 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  		monitor_command(sm, req->arg, now_ms);
  		return;
  	}
 -	if (sm->monitor_session.owns_rx) {
 +	// AUTO keeps the receiver through an alert or a volume change
 +	if (sm->monitor_session.owns_rx && !(sm->view.monitor_scan.auto_digital && radio_auto_alert(req->type))) {
- 		bool navigate = sm->view.monitor_scan.auto_digital && radio_auto_navigation(req->type);
- 		if (!navigate && req->type != RREQ_POWER_OFF && req->type != RREQ_STANDBY)
- 			return; // discard retunes and every pending TX producer under RX ownership
-@@ -12595,6 +12599,8 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+ 		if (req->type == RREQ_MONITOR) {
+ 			monitor_listen_key(sm, req->arg == 1, now_ms);
+ 			return;
+@@ -12653,6 +12657,8 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
  		monitor_tick(sm, now_ms);
  		return;
  	}
@@ -47,7 +47,7 @@ index d1762b0..bc39609 100644
  	    !radio_listen_band(sm->view.ch.rx_hz) && !sm->standby && !sm->hotspot && !sm->ptt) {
  		uint32_t hz = sm->view.ch.rx_hz;
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index c14981c..8c324b1 100644
+index aa065cb..acf5057 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
 @@ -238,6 +238,18 @@ static inline bool radio_auto_navigation(radio_req_type_t type)
@@ -113,7 +113,7 @@ index fd7ba7f..1ad7cf8 100644
  	return (settings_load_t)stats.load;
  }
 diff --git a/core/settings/settings.h b/core/settings/settings.h
-index 7d62a76..a65e129 100644
+index 4e17b93..1aeedfd 100644
 --- a/core/settings/settings.h
 +++ b/core/settings/settings.h
 @@ -296,6 +296,7 @@ typedef struct {
@@ -139,10 +139,10 @@ index 85232b9..ad1fb04 100644
  }
  
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 46ec8bc..855a050 100644
+index 18736b2..36aa69a 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -6757,6 +6757,11 @@ msgctxt "DIAG_HINT"
+@@ -6777,6 +6777,11 @@ msgctxt "DIAG_HINT"
  msgid "* more  Back"
  msgstr "* más  Atrás"
  
@@ -155,10 +155,10 @@ index 46ec8bc..855a050 100644
  msgctxt "STORE_ERR_CODEPLUG_WRITE"
  msgid "Couldn't write the codeplug: not saved"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 906bf2d..da6b7ca 100644
+index d7169f6..8e749f1 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -6757,6 +6757,11 @@ msgctxt "DIAG_HINT"
+@@ -6777,6 +6777,11 @@ msgctxt "DIAG_HINT"
  msgid "* more  Back"
  msgstr "* plus  Retour"
  
@@ -171,10 +171,10 @@ index 906bf2d..da6b7ca 100644
  msgctxt "STORE_ERR_CODEPLUG_WRITE"
  msgid "Couldn't write the codeplug: not saved"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 746aab1..8147d60 100644
+index 363a127..bbfb85d 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -6757,6 +6757,11 @@ msgctxt "DIAG_HINT"
+@@ -6777,6 +6777,11 @@ msgctxt "DIAG_HINT"
  msgid "* more  Back"
  msgstr "* altro  Indietro"
  
@@ -187,10 +187,10 @@ index 746aab1..8147d60 100644
  msgctxt "STORE_ERR_CODEPLUG_WRITE"
  msgid "Couldn't write the codeplug: not saved"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index f1efdab..d4b64b1 100644
+index c90e5cf..bc4f750 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -6759,6 +6759,11 @@ msgctxt "DIAG_HINT"
+@@ -6779,6 +6779,11 @@ msgctxt "DIAG_HINT"
  msgid "* more  Back"
  msgstr "* 更多  返回"
  
@@ -203,7 +203,7 @@ index f1efdab..d4b64b1 100644
  msgctxt "STORE_ERR_CODEPLUG_WRITE"
  msgid "Couldn't write the codeplug: not saved"
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 76f190e..324a1bb 100644
+index a8485e4..7e345e3 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -3482,6 +3482,10 @@ static void ced_cm_set(channel_t *c, uint8_t m)
@@ -217,7 +217,7 @@ index 76f190e..324a1bb 100644
  	c->kind = CODEPLUG_KIND_NONE;
  	c->system = CODEPLUG_SYSTEM_NONE;
  	switch (m) {
-@@ -8544,7 +8548,6 @@ static void monitor_save(void)
+@@ -8543,7 +8547,6 @@ static void monitor_save(void)
  }
  
  #if CONFIG_MONITOR_SCAN
@@ -226,7 +226,7 @@ index 76f190e..324a1bb 100644
  static void auto_site_open(const radio_monitor_view_t *m)
  {
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index dcbe3e3..d1216b8 100644
+index 33d1699..c5f4288 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
 @@ -693,10 +693,11 @@ static const char *mode_word(const radio_view_t *v)
@@ -340,22 +340,22 @@ index 2db1d81..005835a 100644
  {
  	if (job.held != 0) {
 diff --git a/docs/spec/aprs.md b/docs/spec/aprs.md
-index 716d793..4602c08 100644
+index 29a37ef..43b8581 100644
 --- a/docs/spec/aprs.md
 +++ b/docs/spec/aprs.md
-@@ -213,6 +213,12 @@ APRS frequency with receive on (`aprs_rx_mutes`, read by `outputs()` in `radio_s
- messages, acknowledgments, the digipeater and beacons go on as before; the green LED still lights for a packet, and
- Monitor opens the speaker as on any channel.
+@@ -437,6 +437,12 @@ to APRS-IS), `aprs_region`, `aprs_ssid`, `aprs_freq_hz`, `aprs_dmr_dst`, `aprs_i
+ 64 bytes each) gives the SSID, path, symbol, comment and ambiguity when present; its fixed position and frequency
+ encodings are unknown and not used. Of these the radio takes the comment, the path and the SSID.
  
-+Mute packets is bit 0x80 of `settings_t.aprs_flags2`. An earlier fork build stored it in 0x40, which is now
-+`SETTINGS_APRS2_YSF_GPS`. At load, `settings_init` moves 0x40 to 0x80 once in a record without
++Mute APRS audio is bit 0x80 of `aprs_flags2` (`SETTINGS_APRS2_RX_MUTE`). An earlier fork build stored it in 0x40,
++which is now `SETTINGS_APRS2_YSF_GPS`. At load, `settings_init` moves 0x40 to 0x80 once in a record without
 +`SETTINGS_CP_APRS2_V2` that has the APRS fields stored (`aprs_stored` 1). `position_cfg_store` sets that marker on
-+every save. A record from a build without Mute packets but with the YSF position on loses the position: the setting
++every save. A record from a build without the mute but with the YSF position on loses the position: the setting
 +fails safe.
 +
- When a retune takes the receiver off the APRS frequency or out of FM, the radio task releases the APRS audio path
- before retuning. This lets a digital modem take the receive audio copy and restarts APRS decoding when FM returns.
+ The path and the SSID live in both places, and the one changed last wins, each on its own:
  
+ - Codeplug to radio: `aprs_cp_path` holds what was last taken from the record, bits 0-2 the path (`aprs_path_t` + 1)
 diff --git a/docs/spec/channel-modes.md b/docs/spec/channel-modes.md
 index 3ee4d02..21e5a91 100644
 --- a/docs/spec/channel-modes.md
@@ -384,10 +384,10 @@ index 6822ecd..bdd8edc 100644
 -An optional site record starts with its control frequency in little-endian Hz, followed by up to eight eight-byte entries. An entry contains the receive frequency (u32), grant channel (u16), protocol (1 DMR, 2 P25 FDMA, 3 NXDN) and a zero reserved byte. The radio checks the full control frequency before using a record. Entries never configure transmit parameters.
 +An optional site record starts with its control frequency in little-endian Hz, followed by up to eight eight-byte entries. An entry contains the receive frequency (u32), grant channel (u16), protocol (1 DMR, 2 P25 FDMA, 3 NXDN) and a zero reserved byte. The radio checks the full control frequency before using a record. Entries never configure transmit parameters. The site screen writes an entry as a storage job, like any other codeplug write: with another firmware's codeplug loaded the radio asks first, and a full record reports "Couldn't save the RX mapping". After the write the receiver tunes again and uses the new entry.
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 44c4535..179bbd5 100644
+index dcb53f7..ca392ef 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -4416,6 +4416,10 @@ void radio_req_dmr_focus(uint32_t id, bool p)
+@@ -4474,6 +4474,10 @@ void radio_req_dmr_focus(uint32_t id, bool p)
  	req(RREQ_DMR_FOCUS, (int32_t)((id & 0xFFFFFFu) | (p ? 1u << 24 : 0)));
  }
  void radio_req_dmr_privacy(uint8_t type, uint16_t key) { req(RREQ_DMR_PRIVACY, (int32_t)(((uint32_t)type << 16) | key)); }
@@ -398,7 +398,7 @@ index 44c4535..179bbd5 100644
  static uint16_t input_long, input_repeat;
  void input_set_timing(uint16_t l, uint16_t r) { input_long = l; input_repeat = r; }
  static bool ptt_blocked;
-@@ -13623,6 +13627,28 @@ static void test_auto_maps(void)
+@@ -13711,6 +13715,28 @@ static void test_auto_maps(void)
  	auto_map_bind(&cache, control);
  	CHECK(auto_map_find(&cache, AUTO_MAP_DMR, 19) == other);
  	CHECK(!auto_map_write(&scratch, 0, AUTO_MAP_DMR, 19, voice));
@@ -427,7 +427,7 @@ index 44c4535..179bbd5 100644
  }
  static void test_saved_auto_grant(void)
  {
-@@ -13710,6 +13736,37 @@ static void test_auto_digital(void)
+@@ -13798,6 +13824,37 @@ static void test_auto_digital(void)
  	CHECK(!sm.monitor_session.owns_rx && !scan_hw_rx_only && sm.view.vfo && sm.view.ch.mode == RADIO_MODE_FM);
  	CHECK(sm.view.ch.rx_hz == T3_RX_HZ);
  }
@@ -465,7 +465,7 @@ index 44c4535..179bbd5 100644
  #endif
  
  static void test_monitor_control(void)
-@@ -14270,6 +14327,7 @@ int main(int argc, char **argv)
+@@ -14377,6 +14434,7 @@ int main(int argc, char **argv)
  #if CONFIG_DMR_TRUNK_TX
  	test_auto_maps();
  	test_saved_auto_grant();
@@ -534,10 +534,10 @@ index cf7d62d..63502e6 100644
  	test_settings_cuts();
  	test_settings_versions();
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 3b796ec..f3b068a 100644
+index 7ca3abc..0b8ff63 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -1549,6 +1549,9 @@ static void changed(void)
+@@ -1550,6 +1550,9 @@ static void changed(void)
  	serial++;
  }
  
@@ -560,10 +560,10 @@ index def9f33..30d8f80 100644
  
  #endif
 diff --git a/tests/host/uiSignalToolsTest.c b/tests/host/uiSignalToolsTest.c
-index 0dcef43..aadff16 100644
+index 42b9c07..ab7f61d 100644
 --- a/tests/host/uiSignalToolsTest.c
 +++ b/tests/host/uiSignalToolsTest.c
-@@ -256,6 +256,51 @@ static void signal_tools_access_test(const sim_geom_t *screen)
+@@ -271,6 +271,51 @@ static void signal_tools_access_test(const sim_geom_t *screen)
  	CHECK(have_scan && have_morse);
  }
  
@@ -615,10 +615,10 @@ index 0dcef43..aadff16 100644
  int main(void)
  {
  	const sim_geom_t *screen = sim_geom_find("160x128");
-@@ -267,6 +312,8 @@ int main(void)
- 	monitor_test(screen);
+@@ -283,6 +328,8 @@ int main(void)
  	morse_source_test(screen);
  	morse_test(screen);
+ 	morse_send_test(screen);
 +	channel_editor_auto_test(screen);
 +	home_auto_memory_test(screen);
  	if (failures)
