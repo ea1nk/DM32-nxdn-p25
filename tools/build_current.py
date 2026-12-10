@@ -399,6 +399,34 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'p25-ignore-stale-voice-terminator.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-encrypted-voice-rx.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-fm-dmr-setup.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'encrypted-scan-late-entry.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'adaptive-zone-scan.patch', cwd=tree)
+	# DMR: only digital monitor hears every talkgroup; a leftover FM monitor latch no longer does (#289)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-hear-all-fm-monitor-latch.patch', cwd=tree)
+	# DMR: an EMB privacy bit no longer mutes a clear call whose LC decoded, and burst F's reverse channel is not
+	# privacy (#321)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-emb-pi-call-privacy.patch', cwd=tree)
+	# DTMF: no speaker copy of a digit where the sidetone reaches the transmitter and over-deviates it (#311, #326)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dtmf-sidetone-off-air.patch', cwd=tree)
+	# YSF: DG-ID up and down as side key functions (#307)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-dgid-side-keys.patch', cwd=tree)
+	# Dual watch: what the Left/Right (P1/P2) keys do by default and when assigned to the zone functions (#308)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dual-watch-zone-key-docs.patch', cwd=tree)
+	# Stock codeplug import: DCS words are BCD nibbles, not a decimal number (#338)
+	run('git', 'apply', '--binary', PATCH_DIR / 'stock-dcs-bcd.patch', cwd=tree)
+	# DMR without an AES engine (DMR + FM preset): refuse AES and Enhanced Privacy channels with the mode reason (#338)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-aes-not-in-build.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-zone-scan-lists.patch', cwd=tree)
+	# The scan lists' tab count builds in every host test, with the board macro unset
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-zone-scan-lists-host-build.patch', cwd=tree)
+	# DMR: once an LC names a call only its privacy option and a PI header decide; the EMB PI bit is not privacy (#321)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-emb-pi-named-call.patch', cwd=tree)
+	# VFO: manual AM on every receivable frequency and the 25/8.33 kHz airband step setting (#346, #347)
+	run('git', 'apply', '--binary', PATCH_DIR / 'vfo-am-rx-and-airband-step.patch', cwd=tree)
+	# Zone scan: dwell on the control channel of a P25 trunked channel (#324)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-trunk-zone-scan.patch', cwd=tree)
+	# The graphics tests link radio_am.c, which now calls radio_bcast_band
+	run('git', 'apply', '--binary', PATCH_DIR / 'vfo-am-rx-gfx-link.patch', cwd=tree)
 	# --- This fork's patches, after upstream's ---
 	# Visual styles Classic Refined and Cards: the Factory Classic layout on panels with a badge per mode
 	run('git', 'apply', '--binary', PATCH_DIR / 'panel-styles.patch', cwd=tree)
@@ -437,7 +465,7 @@ def check_monitor_cw():
 
 def main():
 	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-	ap.add_argument('--tree', type=Path, default=ROOT / 'build/current',
+	ap.add_argument('--tree', type=Path,
 	                help='dedicated build directory (must be empty on first use)')
 	ap.add_argument('--cross', default=os.environ.get('CROSS', str(ROOT / 'toolchain/bin/csky-elf-')))
 	ap.add_argument('--jobs', type=int, default=min(os.cpu_count() or 2, 8))
@@ -451,6 +479,10 @@ def main():
 	                help='build experimental D-STAR DV for the VFO and stored channels (RF unverified)')
 	ap.add_argument('--no-m17', action='store_true', help='build with CONFIG_M17=n (M17 voice; Codec 2 real time on the MCU unverified)')
 	ap.add_argument('--no-mdc1200', action='store_true', help='build with CONFIG_MDC1200=n (MDC-1200 ID on FM channels)')
+	ap.add_argument('--p25-phase2', action='store_true',
+	                help='enable experimental P25 Phase 2 trunked voice')
+	ap.add_argument('--p25-phase2-calibration', type=Path, metavar='FILE',
+	                help='measured per-board RF profiles for Phase 2 transmit')
 	ap.add_argument('--bench-tx-1p25m', action='store_true',
 	                help='write the 220–230 MHz bench build with a separate name and output directory')
 	ap.add_argument('--lcd-gap-ns', type=int, metavar='NS',
@@ -458,12 +490,16 @@ def main():
 	ap.add_argument('--monitor-cw-tests-only', action='store_true',
 	                help='run native Monitor Scan/CW regression tests without fetching or building firmware')
 	args = ap.parse_args()
+	if args.p25_phase2_calibration and not args.p25_phase2:
+		ap.error('--p25-phase2-calibration requires --p25-phase2')
+	if args.p25_phase2 and 'p25' in args.without:
+		ap.error('--p25-phase2 requires P25')
 	if set(args.without) & set(args.with_modules):
 		ap.error('the same module cannot be both enabled and disabled')
 	check_monitor_cw()
 	if args.monitor_cw_tests_only:
 		return
-	tree = args.tree.resolve()
+	tree = (args.tree or ROOT / 'build' / ('p25-phase2' if args.p25_phase2 else 'current')).resolve()
 	disabled = set(args.without)
 	if not args.dstar or args.variant != 'full' or 'p25' in disabled:
 		disabled.add('dstar')
@@ -475,18 +511,30 @@ def main():
 		disabled.add('mdc1200')
 	dstar = 'dstar' not in disabled
 	prepare(tree, dstar)
+	if args.p25_phase2:
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2.patch', cwd=tree)
+		if args.p25_phase2_calibration:
+			from p25_phase2_profiles import write_profiles
+			try:
+				write_profiles(tree, 'dm32', args.p25_phase2_calibration)
+			except (KeyError, OSError, TypeError, ValueError) as error:
+				ap.error(str(error))
 	# The version is this repository's commit, the time its commit time: the patched tree is never committed
 	version = out('git', 'rev-parse', '--short=8', 'HEAD', cwd=ROOT)
 	git_time = out('git', 'log', '-1', '--format=%ct', 'HEAD', cwd=ROOT)
+	p25_phase2_options = ()
+	if args.p25_phase2:
+		version += '-p25p2'
+		p25_phase2_options = ('CONFIG_P25=y', 'CONFIG_P25_TRUNK=y', 'CONFIG_DMR_REPLAY=n', 'CONFIG_AIR_RAW=n')
 	# Reserve more main RAM for the private D-STAR build while keeping the host link and APRS enabled.
-	dstar_options = ('CONFIG_NET_HTTP=n', 'CONFIG_SFR=n') if dstar or 'satellite' in args.with_modules else ()
+	dstar_options = ('CONFIG_NET_HTTP=n', 'CONFIG_SFR=n') if dstar or 'satellite' in args.with_modules or args.p25_phase2 else ()
 	variant = ('VARIANT=' + args.variant,) if args.variant != 'full' else ()
 	bench_options = ()
 	if args.bench_tx_1p25m:
 		variant_suffix = '' if args.variant == 'full' else '-' + args.variant
 		bench_options = (f'BUILD=build/dm32{variant_suffix}-bench-1p25m',)
 		version += '-bench-1p25m'
-	custom = args.without or args.with_modules or not args.dstar or args.no_m17 or args.no_mdc1200 or bench_options
+	custom = args.without or args.with_modules or not args.dstar or args.no_m17 or args.no_mdc1200 or bench_options or args.p25_phase2
 	preset = 'custom' if custom else args.variant
 	options = {name: 'n' for key, name in OPTIONAL_MODULES.items() if key in disabled}
 	options['M17'] = 'n' if 'm17' in disabled else 'y'
@@ -500,7 +548,7 @@ def main():
 		options['DM32_LCD_GAP_NS'] = str(args.lcd_gap_ns)
 	run('make', '-j%d' % args.jobs, 'BOARD=dm32', 'CROSS=' + args.cross, 'GITVERSION=' + version,
 	    'GITDIRTY=', 'RFOUNDRY_GIT_TIME=' + git_time, 'RFOUNDRY_PRESET=' + preset, *variant, *bench_options,
-	    *(f'CONFIG_{name}={value}' for name, value in options.items()), *dstar_options, 'all', 'stack-check', cwd=tree)
+	    *(f'CONFIG_{name}={value}' for name, value in options.items()), *dstar_options, *p25_phase2_options, 'all', 'stack-check', cwd=tree)
 
 
 if __name__ == '__main__':
