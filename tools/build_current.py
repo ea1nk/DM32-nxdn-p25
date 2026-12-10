@@ -443,8 +443,8 @@ def prepare(tree, dstar=False):
 	# and resumes after a retune, its mappings saved as a storage job, the detected mode on Home for an AUTO memory,
 	# the channel editor's RX only restored past AUTO
 	run('git', 'apply', '--binary', PATCH_DIR / 'review-fixes-dec07.patch', cwd=tree)
-	# APRS: the beacon's symbol (a list of common ones) and comment (typed, kept in the settings area) set on the radio;
-	# a board's default comment (the DM-32UV: "Baofeng DM32")
+	# APRS: the beacon's symbol (a list of common ones) and comment set on the radio; the comment is the codeplug APRS
+	# record 1's, as the path and the SSID, so the CPS reads and edits the same one
 	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-symbol-comment.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 

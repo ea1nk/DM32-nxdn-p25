@@ -1,40 +1,22 @@
-diff --git a/boards/dm32/board.mk b/boards/dm32/board.mk
-index 5d45eb1..9e14aa1 100644
---- a/boards/dm32/board.mk
-+++ b/boards/dm32/board.mk
-@@ -21,6 +21,10 @@ ifneq ($(strip $(CONFIG_DM32_LCD_GAP_NS)),)
- MCU_DEFS   += -DCONFIG_DM32_LCD_GAP_NS=$(strip $(CONFIG_DM32_LCD_GAP_NS))u
- endif
- 
-+# The APRS beacon comment until one is typed on the radio or a codeplug gives one (core/aprs/aprs.h). The space as
-+# \040: the stack check passes these flags to the compiler again unquoted
-+MCU_DEFS += -DAPRS_COMMENT_DEFAULT='"Baofeng\040DM32"'
-+
- # Call history, WIRES-X and UI zone scratch share the SRAM above the codec tables with voice replay.
- MCU_DEFS += -DUI_RECENT_SECTION='".ui_recent"' -DYSF_WX_SECTION='".ysf_wiresx"' -DUI_ZONE_WORK_SECTION='".ui_zone_work"'
- 
 diff --git a/core/aprs/aprs.h b/core/aprs/aprs.h
-index f7d9402..e94cba8 100644
+index f7d9402..ac07c09 100644
 --- a/core/aprs/aprs.h
 +++ b/core/aprs/aprs.h
-@@ -256,6 +256,16 @@ const char *aprs_path_text(uint8_t path);
+@@ -256,6 +256,13 @@ const char *aprs_path_text(uint8_t path);
  // A storage job (it writes flash; not the radio or UI task): our path and SSID into the codeplug's APRS record 1, so
  // the CPS reads what the radio uses. False when there is no such record or the write failed
  bool aprs_to_codeplug(void);
-+// Our beacon comment: the one typed on the radio (codeplug settings area, CODEPLUG_KEY_APRS_COMMENT), else the
-+// codeplug APRS record's, else the board's default (its board.mk; none without). APRS_COMMENT_SET_MAX characters
++// Our beacon comment: the codeplug APRS record 1's, which the CPS and the radio both write (aprs.md 11).
++// APRS_COMMENT_SET_MAX characters
 +#define APRS_COMMENT_SET_MAX	23
-+#ifndef APRS_COMMENT_DEFAULT
-+#define APRS_COMMENT_DEFAULT	""
-+#endif
 +void aprs_comment(char out[APRS_COMMENT_SET_MAX + 1]);
-+// A storage job (it writes flash): keep this comment ("" = none) and use it from the next beacon. False when the
-+// settings area can't take it (the comment still applies until the radio restarts)
++// A storage job (it writes flash): write this comment ("" = none) to the codeplug APRS record 1 and use it from the
++// next beacon. False, nothing changed, when there is no such record (another firmware's codeplug, APRS never set)
 +bool aprs_set_comment(const char *text);
  // The level an RF transmission keys at: APRS's own setting (aprs_cfg_t.power: n = the board's level n - 1, capped at
  // its highest) or, with none (0), the radio's current level
  uint8_t aprs_tx_power(uint8_t current);
-@@ -307,6 +317,9 @@ static inline void aprs_host_is_line(const char *line, size_t n, uint32_t now_ms
+@@ -307,6 +314,9 @@ static inline void aprs_host_is_line(const char *line, size_t n, uint32_t now_ms
  static inline size_t aprs_host_output(uint8_t *out, size_t max) { (void)out; (void)max; return 0; }
  static inline const char *aprs_path_text(uint8_t path) { (void)path; return ""; }
  static inline bool aprs_to_codeplug(void) { return false; }
@@ -45,23 +27,14 @@ index f7d9402..e94cba8 100644
  static inline bool aprs_rf_pending(void) { return false; }
  static inline bool aprs_can_receive(void) { return false; }
 diff --git a/core/aprs/aprs_ax25.c b/core/aprs/aprs_ax25.c
-index 5f834a9..a40dfc5 100644
+index 5f834a9..3163dea 100644
 --- a/core/aprs/aprs_ax25.c
 +++ b/core/aprs/aprs_ax25.c
-@@ -18,6 +18,7 @@
- #include "usbaudio/audio_mux.h"
- #endif
- #include "settings/settings.h"
-+#include "codeplug/codeplug_kv.h"
- 
- #define TAIL_FLAGS	3
- #define MIN_FLAGS	8
-@@ -206,6 +207,41 @@ bool aprs_to_codeplug(void)
+@@ -206,6 +206,43 @@ bool aprs_to_codeplug(void)
  	return true;
  }
  
 +_Static_assert(APRS_COMMENT_SET_MAX == CODEPLUG_APRS_COMMENT, "aprs_s.comment holds one");
-+_Static_assert(sizeof(APRS_COMMENT_DEFAULT) <= APRS_COMMENT_SET_MAX + 1u, "the board's default comment fits");
 +
 +void aprs_comment(char out[APRS_COMMENT_SET_MAX + 1])
 +{
@@ -86,104 +59,69 @@ index 5f834a9..a40dfc5 100644
 +		n--;
 +	}
 +	c[n] = '\0';
++	// One comment, the codeplug record's, as the path and the SSID (write_codeplug): the CPS reads and edits it there,
++	// and the change made last wins
++	if (!codeplug_set_aprs_comment(1, c)) {
++		return false;
++	}
 +	LOCK();
 +	memcpy(aprs_s.comment, c, n + 1u);
-+	memcpy(aprs_s.own_comment, c, n + 1u);
-+	aprs_s.own_comment_n = (int8_t)n;
 +	aprs_changed();
 +	UNLOCK();
-+	return codeplug_kv_set(CODEPLUG_KEY_APRS_COMMENT, c, (uint16_t)n);
++	return true;
 +}
 +
  // Who we are: the debug link's test call, the settings' radio name, the codeplug's callsign; its first word, upper
  // case, without an SSID (ours comes from the configuration). Reads storage: outside the lock
  void aprs_ax25_identity(void)
-@@ -244,10 +280,13 @@ void aprs_ax25_identity(void)
- 		memcpy(aprs_s.me.call, call, n + 1u);
- 		aprs_s.me.ssid = aprs_s.cfg.ssid;
- 	}
--	aprs_s.comment[0] = '\0';
--	if (have_cp) {
-+	memcpy(aprs_s.comment, APRS_COMMENT_DEFAULT, sizeof(APRS_COMMENT_DEFAULT));
-+	if (have_cp && cp.comment[0] != '\0') {
- 		memcpy(aprs_s.comment, cp.comment, sizeof(aprs_s.comment));
- 	}
-+	if (aprs_s.own_comment_n >= 0) {	// typed on the radio: in place of the codeplug's, an empty one too
-+		memcpy(aprs_s.comment, aprs_s.own_comment, sizeof(aprs_s.comment));
-+	}
- 	aprs_s.block = rf_block();
- 	aprs_changed();
- 	UNLOCK();
-@@ -497,16 +536,39 @@ void aprs_ax25_view(aprs_view_t *v)
- #endif
+diff --git a/core/codeplug/codeplug.c b/core/codeplug/codeplug.c
+index 2244d06..293160a 100644
+--- a/core/codeplug/codeplug.c
++++ b/core/codeplug/codeplug.c
+@@ -1716,6 +1716,28 @@ bool codeplug_set_aprs_ssid(uint8_t n, uint8_t ssid)
+ 	storage_unlock();
+ 	return ok;
  }
- 
-+// The comment typed on the radio, from the settings area: read here, with a small frame, rather than inside
-+// aprs_ax25_identity, whose frame holds a settings copy (the startup task's stack, aprs_init > reload_cfg)
-+static void load_own_comment(void)
-+{
-+	char c[APRS_COMMENT_SET_MAX + 1];
-+	int n = codeplug_kv_get(CODEPLUG_KEY_APRS_COMMENT, c, APRS_COMMENT_SET_MAX);
-+	if (n > APRS_COMMENT_SET_MAX) {
-+		n = APRS_COMMENT_SET_MAX;
-+	}
-+	LOCK();
-+	aprs_s.own_comment_n = (int8_t)(n < 0 ? -1 : n);
-+	if (n >= 0) {
-+		memcpy(aprs_s.own_comment, c, (size_t)n);
-+		aprs_s.own_comment[n] = '\0';
-+	}
-+	UNLOCK();
-+}
 +
- void aprs_ax25_init(uint32_t now_ms)
- {
- 	aprs_s.host_tokens = HOST_BURST;
- 	aprs_s.host_refill_ms = now_ms;
- 	aprs_s.msg_seq = (uint16_t)(now_ms % 900u);
-+	load_own_comment();
- }
- 
- void aprs_ax25_poll(uint32_t now_ms)
- {
--	if (codeplug_serial() != aprs_s.cp_serial || now_ms - aprs_s.ident_ms >= IDENT_CHECK_MS * 12u) {
-+	bool written = codeplug_serial() != aprs_s.cp_serial;
-+	if (written) {
-+		load_own_comment();	// a CPS write can replace the settings area too
++bool codeplug_set_aprs_comment(uint8_t n, const char *comment)
++{
++	uint8_t b[APRS_SIZE];
++	if (n < 1 || n > CODEPLUG_APRS_CONFIGS) {
++		return false;
 +	}
-+	if (written || now_ms - aprs_s.ident_ms >= IDENT_CHECK_MS * 12u) {
- 		aprs_ax25_identity();
- 	}
- }
-diff --git a/core/aprs/aprs_int.h b/core/aprs/aprs_int.h
-index 848ea4a..fb185c5 100644
---- a/core/aprs/aprs_int.h
-+++ b/core/aprs/aprs_int.h
-@@ -43,6 +43,8 @@ typedef struct {
- #if CONFIG_APRS_AFSK
- 	// The AX.25 half (aprs_ax25.c)
- 	char comment[CODEPLUG_APRS_COMMENT + 1];	// from the codeplug's APRS configuration 1
-+	char own_comment[CODEPLUG_APRS_COMMENT + 1];	// typed on the radio (CODEPLUG_KEY_APRS_COMMENT), read at start
-+	int8_t own_comment_n;			// and after a codeplug write: its length, -1 none
- 	char test_call[AX25_CALL_LEN + 4];
- 	ax25_addr_t me;
- 	bool me_ok;
-diff --git a/core/codeplug/codeplug_kv.h b/core/codeplug/codeplug_kv.h
-index d342182..e0127c4 100644
---- a/core/codeplug/codeplug_kv.h
-+++ b/core/codeplug/codeplug_kv.h
-@@ -44,6 +44,9 @@
- #define CODEPLUG_KEY_ZONE_TAG	0x1D00u		// reserved: per-zone mode records, 0x1D00 + zone (0x1D00-0x1DFF)
++	uint32_t addr = APRS_BASE + (uint32_t)(n - 1u) * APRS_SIZE;
++	storage_lock();
++	bool ok = source == CODEPLUG_OPENFW && flash_read(addr, b, sizeof(b));
++	uint16_t magic = le16(&b[0x3E]);
++	ok = ok && b[0] != 0xFF && b[0] != 0x00 && (magic == APRS_MAGIC || magic == APRS_MAGIC - 1u);
++	if (ok) {
++		put_name(&b[0x1F], comment, CODEPLUG_APRS_COMMENT);
++		ok = flash_write(addr + 0x1Fu, &b[0x1F], CODEPLUG_APRS_COMMENT);
++	}
++	if (ok) {
++		serial++;
++	}
++	storage_unlock();
++	return ok;
++}
+ #endif
  
- #define CODEPLUG_KEY_P25_LIST 0x1F00u	// optional P25 members 33 through 64, one record per RX list
-+// string: our APRS beacon comment typed on the radio (up to 23 bytes, empty = none). It takes the place of the
-+// codeplug APRS record's comment. Allocated by the EA1NK fork, away from the ranges in use
-+#define CODEPLUG_KEY_APRS_COMMENT 0x7E01u
+ bool codeplug_set_radio_name(const char *name)
+diff --git a/core/codeplug/codeplug.h b/core/codeplug/codeplug.h
+index 1282e29..e9b90bc 100644
+--- a/core/codeplug/codeplug.h
++++ b/core/codeplug/codeplug.h
+@@ -246,6 +246,8 @@ bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out);
+ bool codeplug_set_aprs_path(uint8_t n, const char *path1, const char *path2);
+ // Rewrite configuration n's SSID (0-15), the same way
+ bool codeplug_set_aprs_ssid(uint8_t n, uint8_t ssid);
++// Rewrite configuration n's comment (CODEPLUG_APRS_COMMENT characters at most, "" for none), the same way
++bool codeplug_set_aprs_comment(uint8_t n, const char *comment);
+ #endif
  
- // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
- // redefined, only grown by appending bytes
+ // Re-read everything after the image was written underneath (the CPS); bumps the serial
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index c009a8e..918468d 100644
+index c009a8e..a6f3c4f 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -912,6 +912,91 @@ msgctxt "APRS_VALUE_REGION_BRAZIL"
@@ -349,14 +287,14 @@ index c009a8e..918468d 100644
  
 +#: core/ui/ui_svc_aprs.c
 +msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
-+msgid "Couldn't save the comment: for now only"
-+msgstr "No se guardó el comentario: solo por ahora"
++msgid "Comment not saved: no APRS set in the codeplug"
++msgstr "Comentario no guardado: sin APRS en el codeplug"
 +
  #: core/ui/ui_svc_storage.c
  msgctxt "STORE_ERR_AUTO_MAP"
  msgid "Couldn't save the RX mapping: map full"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 469c13b..4fa0ced 100644
+index 469c13b..d32a888 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -912,6 +912,91 @@ msgctxt "APRS_VALUE_REGION_BRAZIL"
@@ -522,14 +460,14 @@ index 469c13b..4fa0ced 100644
  
 +#: core/ui/ui_svc_aprs.c
 +msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
-+msgid "Couldn't save the comment: for now only"
-+msgstr "Commentaire non enregistré : temporaire"
++msgid "Comment not saved: no APRS set in the codeplug"
++msgstr "Commentaire non enregistré : pas d'APRS dans le codeplug"
 +
  #: core/ui/ui_svc_storage.c
  msgctxt "STORE_ERR_AUTO_MAP"
  msgid "Couldn't save the RX mapping: map full"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index f34896e..da387c8 100644
+index f34896e..7928ede 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -912,6 +912,91 @@ msgctxt "APRS_VALUE_REGION_BRAZIL"
@@ -695,14 +633,14 @@ index f34896e..da387c8 100644
  
 +#: core/ui/ui_svc_aprs.c
 +msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
-+msgid "Couldn't save the comment: for now only"
-+msgstr "Commento non salvato: solo per ora"
++msgid "Comment not saved: no APRS set in the codeplug"
++msgstr "Commento non salvato: nessun APRS nel codeplug"
 +
  #: core/ui/ui_svc_storage.c
  msgctxt "STORE_ERR_AUTO_MAP"
  msgid "Couldn't save the RX mapping: map full"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index f61b32a..466f8de 100644
+index f61b32a..a2c8ba9 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -914,6 +914,91 @@ msgctxt "APRS_VALUE_REGION_BRAZIL"
@@ -868,7 +806,7 @@ index f61b32a..466f8de 100644
  
 +#: core/ui/ui_svc_aprs.c
 +msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
-+msgid "Couldn't save the comment: for now only"
++msgid "Comment not saved: no APRS set in the codeplug"
 +msgstr ""
 +
  #: core/ui/ui_svc_storage.c
@@ -1053,7 +991,7 @@ index 50db691..0f732cc 100644
  static char text_name_buf[UI_NAME_EDIT_MAX + 1];
  static char *text_buf;
 diff --git a/core/ui/ui_svc_aprs.c b/core/ui/ui_svc_aprs.c
-index bf74848..f12bd25 100644
+index bf74848..c4d9b72 100644
 --- a/core/ui/ui_svc_aprs.c
 +++ b/core/ui/ui_svc_aprs.c
 @@ -9,6 +9,8 @@
@@ -1084,7 +1022,7 @@ index bf74848..f12bd25 100644
 +		ui_event_t ev;
 +		memset(&ev, 0, sizeof ev);
 +		ev.kind = UI_EV_SAVE_FAILED;
-+		ev.why = TRN(APRS_ERR_COMMENT_NOT_SAVED, "Couldn't save the comment: for now only");
++		ev.why = TRN(APRS_ERR_COMMENT_NOT_SAVED, "Comment not saved: no APRS set in the codeplug");
 +		(void)ui_notify(&ev);
 +	}
 +}
@@ -1118,7 +1056,7 @@ index 79ab385..f337f54 100644
  
  #endif
 diff --git a/docs/spec/aprs.md b/docs/spec/aprs.md
-index 43b8581..0669698 100644
+index 43b8581..fbf8fb9 100644
 --- a/docs/spec/aprs.md
 +++ b/docs/spec/aprs.md
 @@ -391,13 +391,17 @@ position now, Automatic beacons, Frequency (region: N America 144.390, Europe 14
@@ -1159,48 +1097,22 @@ index 43b8581..0669698 100644
  debug link (`rfoundry_debug.py aprs set`) and later by qdmr through the native codeplug.
  
  ## 11. Settings
-@@ -437,6 +441,14 @@ to APRS-IS), `aprs_region`, `aprs_ssid`, `aprs_freq_hz`, `aprs_dmr_dst`, `aprs_i
+@@ -437,6 +441,13 @@ to APRS-IS), `aprs_region`, `aprs_ssid`, `aprs_freq_hz`, `aprs_dmr_dst`, `aprs_i
  64 bytes each) gives the SSID, path, symbol, comment and ambiguity when present; its fixed position and frequency
  encodings are unknown and not used. Of these the radio takes the comment, the path and the SSID.
  
-+The comment typed on the radio (Comment row, 10) is kept in the codeplug settings area under
-+`CODEPLUG_KEY_APRS_COMMENT` ([codeplug-settings.md](codeplug-settings.md)), as a storage job (`ui_svc_aprs_set_comment`,
-+`aprs_set_comment`); it is in force at once. `|`, `~` and characters outside printable ASCII are dropped, trailing
-+spaces trimmed, and it is cut at 23 characters. The comment sent is, in order: the typed one (an empty one too: no
-+comment), the codeplug record's, the board's `APRS_COMMENT_DEFAULT` (its `board.mk`; none when it sets none). When the
-+settings area can't take it (another firmware's codeplug), the comment applies until the radio restarts and the UI
-+says it wasn't saved.
++The comment is one, the codeplug APRS record 1's, as with the path and the SSID: the CPS reads and edits it there, and
++the Comment row (10) writes it there by a storage job (`ui_svc_aprs_set_comment`, `aprs_set_comment`,
++`codeplug_set_aprs_comment`); the change made last wins. The radio drops `|`, `~` and characters outside printable
++ASCII, trims trailing spaces and cuts it at 23 characters; an empty one is no comment. Without a record 1 (another
++firmware's codeplug, APRS never set in the CPS) nothing is written or changed and the UI says the comment wasn't
++saved.
 +
  Mute APRS audio is bit 0x80 of `aprs_flags2` (`SETTINGS_APRS2_RX_MUTE`). An earlier fork build stored it in 0x40,
  which is now `SETTINGS_APRS2_YSF_GPS`. At load, `settings_init` moves 0x40 to 0x80 once in a record without
  `SETTINGS_CP_APRS2_V2` that has the APRS fields stored (`aprs_stored` 1). `position_cfg_store` sets that marker on
-diff --git a/docs/spec/codeplug-settings.md b/docs/spec/codeplug-settings.md
-index bdd8edc..3f32d03 100644
---- a/docs/spec/codeplug-settings.md
-+++ b/docs/spec/codeplug-settings.md
-@@ -115,6 +115,7 @@ continuation keeps the reserved bytes and the header length as it found them.
- | 0x1800 | Target lists | record list | 0x1800-0x18FF: receive lists of targets ([channel-modes.md](channel-modes.md) 5.3) | none | a kind that uses them built |
- | 0x1900 | Traffic keys | record list | 0x1900-0x1CFF: keys that encrypt traffic, each a system's ([channel-modes.md](channel-modes.md) 5.4) | none | a type that uses them built |
- | 0x1D00 | Zone tags | record list | 0x1D00-0x1DFF: reserved for per-zone mode records ([channel-modes.md](channel-modes.md) 5.6) | none | none yet |
-+| 0x7E01 | APRS comment | string | The APRS beacon comment typed on the radio, up to 23 bytes; empty = none ([aprs.md](aprs.md) 11) | none | APRS on RF in the build (`CONFIG_APRS_AFSK`) |
- 
- **Radio's own copy** is the setting's field in the settings store ([settings-store.md](settings-store.md) 3). Every
- scalar key has one (3.2).
-@@ -383,6 +384,12 @@ The radio uses the legacy image if either CRC fails, including after a partial
- write or a legacy CPS change. The CPS transfers the color record only when the
- radio advertises `SPLASH_COLOR`. Full CPS file exports include both records.
- 
-+### APRS beacon comment (0x7E01)
-+
-+A string of up to 23 bytes, no terminator: the APRS comment typed on the radio ([aprs.md](aprs.md) 11). It takes the
-+place of the codeplug APRS record's comment; an empty value means no comment. The EA1NK fork allocated the key away
-+from the ranges in use.
-+
- ### AUTO receive channel mappings (0x2300 through 0x23FF)
- 
- An optional site record starts with its control frequency in little-endian Hz, followed by up to eight eight-byte entries. An entry contains the receive frequency (u32), grant channel (u16), protocol (1 DMR, 2 P25 FDMA, 3 NXDN) and a zero reserved byte. The radio checks the full control frequency before using a record. Entries never configure transmit parameters. The site screen writes an entry as a storage job, like any other codeplug write: with another firmware's codeplug loaded the radio asks first, and a full record reports "Couldn't save the RX mapping". After the write the receiver tunes again and uses the new entry.
 diff --git a/docs/user/13-aprs.md b/docs/user/13-aprs.md
-index f82f26c..3f6b206 100644
+index f82f26c..7a16e33 100644
 --- a/docs/user/13-aprs.md
 +++ b/docs/user/13-aprs.md
 @@ -40,6 +40,8 @@ frequency, your position and its source, and when the next beacon goes out. If t
@@ -1208,23 +1120,27 @@ index f82f26c..3f6b206 100644
  | Send via | FM (AFSK), DMR, or Both. Both sends over FM and adds a DMR report when the active channel supports DMR transmission and the radio has a DMR ID |
  | DMR destination | Private destination ID for digital position reports. Press **OK**, type the gateway ID, then press **OK** to save |
 +| Symbol | The icon your beacon shows on maps: Person (the default), Car, Pickup, Van, Truck, Motorcycle, Bicycle, RV, Bus, Boat, Sailboat, Small aircraft, House, House with a yagi, Campsite or Weather station. **OK** steps to the next one, holding **OK** steps back. Dimmed on radios that can't send APRS over the air |
-+| Comment | The text after your position, up to 23 characters. Press **OK**, type it, then press **OK** to keep it. Clear it for no comment. Until you type one, the radio sends the codeplug's comment, or its own default where it has one. Dimmed on radios that can't send APRS over the air |
++| Comment | The text after your position, up to 23 characters. Press **OK**, type it, then press **OK** to keep it. Clear it for no comment. It is the comment of the codeplug's first APRS configuration, the one the CPS edits: the last change, on the radio or in the CPS, wins. A codeplug without APRS settings can't keep it. Dimmed on radios that can't send APRS over the air |
  | KISS on USB | The radio works as a KISS TNC for APRS programs on the computer |
  | Mute APRS audio | Silences the speaker on the configured APRS frequency while APRS reception is enabled. The decoder, messages, beacons and digipeater continue to operate, and the green LED still lights for a packet. **Monitor** opens the speaker as on any channel. Other frequencies retain their audio. |
  | Stations heard | Stations the radio heard (radios that can receive APRS), newest first. A station that sent its position shows how far away and which way it was from yours, when the radio has a position too; the age on that row is then the age of that position. Other rows show when the station was last heard. Objects and items a station sends don't count as its position, and a position more than a day old is dropped. Select one and choose Message to fill its callsign |
 diff --git a/tests/host/aprsRadioTest.c b/tests/host/aprsRadioTest.c
-index ca7aa12..2389895 100644
+index ca7aa12..353c25f 100644
 --- a/tests/host/aprsRadioTest.c
 +++ b/tests/host/aprsRadioTest.c
-@@ -25,6 +25,7 @@
- #include "codeplug/codeplug_kv.h"	// the settings area fakes
+@@ -22,9 +22,10 @@
+ #include "mdc/mdc1200.h"
+ #endif
+ #include "radio/tx_limit.h"
+-#include "codeplug/codeplug_kv.h"	// the settings area fakes
++#include "codeplug/codeplug_kv.h"
  #include "fuzz.h"
  #include "ui/ui_svc_aprs.h"
 +#include "ui/ui_svc.h"	// ui_notify
  
  static int failures;
  static int checks;
-@@ -278,13 +279,33 @@ static char cp_name[CODEPLUG_NAME_LEN + 1];
+@@ -278,12 +279,14 @@ static char cp_name[CODEPLUG_NAME_LEN + 1];
  codeplug_source_t codeplug_source(void) { return CODEPLUG_OPENFW; }
  static uint32_t cp_serial = 1;
  static char cp_path[2][10];		// the APRS record's path entries
@@ -1235,32 +1151,20 @@ index ca7aa12..2389895 100644
  int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
  	{ (void)c; (void)key; (void)buf; (void)max; return -1; }
  uint8_t codeplug_kv_serial(void) { return 0; }
--int codeplug_kv_get(uint16_t key, void *buf, uint16_t max) { (void)key; (void)buf; (void)max; return -1; }
-+// The settings area holds only the comment typed on the radio (CODEPLUG_KEY_APRS_COMMENT), -1 length: absent
 +bool ui_notify(const ui_event_t *ev) { (void)ev; return true; }	// ui_svc_aprs.c's save failure
-+static char kv_comment[APRS_COMMENT_SET_MAX + 1];
-+static int kv_comment_n = -1;
-+static bool kv_comment_fail;
-+int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
-+{
-+	if (key != CODEPLUG_KEY_APRS_COMMENT || kv_comment_n < 0)
-+		return -1;
-+	memcpy(buf, kv_comment, (size_t)(kv_comment_n < max ? kv_comment_n : max));
-+	return kv_comment_n;
-+}
-+bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
-+{
-+	if (key != CODEPLUG_KEY_APRS_COMMENT || len > APRS_COMMENT_SET_MAX || kv_comment_fail)
-+		return false;
-+	memcpy(kv_comment, value, len);
-+	kv_comment_n = len;
-+	return true;
-+}
+ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max) { (void)key; (void)buf; (void)max; return -1; }
  bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n) { (void)ops; (void)n; return false; }
  void storage_lock(void) {}
- void storage_unlock(void) {}
-@@ -320,7 +341,7 @@ bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out)
- 	if (n != 1) {
+@@ -314,13 +317,14 @@ bool codeplug_zone(uint16_t i, zone_t *out)
+ 	return true;
+ }
+ void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { memcpy(out, cp_name, sizeof(cp_name)); }
++static bool cp_no_aprs;			// the codeplug has no APRS record 1
+ bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out)
+ {
+ 	memset(out, 0, sizeof(*out));
+-	if (n != 1) {
++	if (n != 1 || cp_no_aprs) {
  		return false;
  	}
 -	strcpy(out->comment, "RadioFoundry test");
@@ -1268,22 +1172,37 @@ index ca7aa12..2389895 100644
  	strcpy(out->path[0], cp_path[0]);
  	strcpy(out->path[1], cp_path[1]);
  	out->ssid = cp_ssid;
-@@ -414,6 +435,9 @@ static void reset(void)
+@@ -336,6 +340,15 @@ bool codeplug_set_aprs_path(uint8_t n, const char *path1, const char *path2)
+ 	cp_serial++;
+ 	return true;
+ }
++bool codeplug_set_aprs_comment(uint8_t n, const char *comment)
++{
++	if (n != 1 || cp_no_aprs || strlen(comment) > CODEPLUG_APRS_COMMENT) {
++		return false;
++	}
++	strcpy(cp_comment, comment);
++	cp_serial++;
++	return true;
++}
+ static unsigned cp_ssid_writes;
+ bool codeplug_set_aprs_ssid(uint8_t n, uint8_t ssid)
+ {
+@@ -414,6 +427,8 @@ static void reset(void)
  	zone.count = 1;
  	zone.channels[0] = 1;
  	strcpy(cp_name, "");
 +	strcpy(cp_comment, "RadioFoundry test");
-+	kv_comment_n = -1;
-+	kv_comment_fail = false;
++	cp_no_aprs = false;
  	strcpy(cp_path[0], "WIDE1-1");
  	strcpy(cp_path[1], "WIDE2-1");
  	cp_ssid = APRS_SSID_DEFAULT;
-@@ -1123,6 +1147,49 @@ static void test_third_party_messages(void)
+@@ -1123,6 +1138,48 @@ static void test_third_party_messages(void)
  #endif
  }
  
-+// The comment typed on the radio: kept in the settings area, in place of the codeplug's (an empty one too), cleaned
-+// of what APRS doesn't allow, and on the next beacon. Without either, the board's default
++// One comment, the codeplug APRS record 1's: the radio writes it there (cleaned of what APRS doesn't allow) and the
++// CPS's is taken, the change made last winning. No record: not saved, nothing changes
 +static void test_beacon_comment(void)
 +{
 +	char t[APRS_COMMENT_SET_MAX + 1];
@@ -1294,8 +1213,8 @@ index ca7aa12..2389895 100644
 +	CHECK(strcmp(t, "RadioFoundry test") == 0);
 +	CHECK(aprs_set_comment("Hola|mundo~ 73  "));
 +	aprs_comment(t);
-+	CHECK(strcmp(t, "Holamundo 73") == 0 && kv_comment_n == 12 && memcmp(kv_comment, "Holamundo 73", 12) == 0);
-+	configure(60, false);	// the settings saved: the identity is read again, the comment from the area
++	CHECK(strcmp(t, "Holamundo 73") == 0 && strcmp(cp_comment, "Holamundo 73") == 0);
++	configure(60, false);	// the identity read again: the record's
 +	aprs_comment(t);
 +	CHECK(strcmp(t, "Holamundo 73") == 0);
 +	run(59u * 1000u);
@@ -1304,31 +1223,30 @@ index ca7aa12..2389895 100644
 +	wait_idle();
 +	// Longer than the field: cut
 +	CHECK(aprs_set_comment("ABCDEFGHIJKLMNOPQRSTUVWXYZ"));
++	CHECK(strcmp(cp_comment, "ABCDEFGHIJKLMNOPQRSTUVW") == 0);
++	// The CPS writes another: taken
++	strcpy(cp_comment, "From the CPS");
++	cp_serial++;
++	run(100);
 +	aprs_comment(t);
-+	CHECK(strcmp(t, "ABCDEFGHIJKLMNOPQRSTUVW") == 0);
-+	// Empty: no comment, even with the codeplug's
++	CHECK(strcmp(t, "From the CPS") == 0);
++	// Empty: no comment
 +	CHECK(aprs_set_comment(""));
 +	configure(60, false);
 +	aprs_comment(t);
-+	CHECK(t[0] == '\0' && kv_comment_n == 0);
-+	// Not kept: in force for now all the same
-+	kv_comment_fail = true;
++	CHECK(t[0] == '\0' && cp_comment[0] == '\0');
++	// No record: not saved, the comment in force stays
++	cp_no_aprs = true;
 +	CHECK(!aprs_set_comment("Portable"));
 +	aprs_comment(t);
-+	CHECK(strcmp(t, "Portable") == 0);
-+	// Neither typed nor in the codeplug: the board's default
-+	reset();
-+	cp_comment[0] = '\0';
-+	aprs_set_test_call("q1tst");
-+	configure(60, false);
-+	aprs_comment(t);
-+	CHECK(strcmp(t, APRS_COMMENT_DEFAULT) == 0);
++	CHECK(t[0] == '\0');
++	cp_no_aprs = false;
 +}
 +
  static void test_message_options(void)
  {
  	reset();
-@@ -2608,6 +2675,7 @@ int main(void)
+@@ -2608,6 +2665,7 @@ int main(void)
  #endif
  	test_defaults();
  	test_beacon_on_air();
@@ -1336,6 +1254,37 @@ index ca7aa12..2389895 100644
  	test_gps_beacon();
  	test_brazil_beacon();
  	test_tx_limit();
+diff --git a/tests/host/codeplugEditTest.c b/tests/host/codeplugEditTest.c
+index 4b04dbe..2298fd0 100644
+--- a/tests/host/codeplugEditTest.c
++++ b/tests/host/codeplugEditTest.c
+@@ -726,6 +726,14 @@ static void test_aprs_path(void)
+ 	CHECK(sim_flash_data[EE + 0x1588u + 0x08] == 12 && sim_flash_data[EE + 0x1588u + 0x07] == 0 &&
+ 	      sim_flash_data[EE + 0x1588u + 0x09] == 0);	// one byte written
+ 	CHECK(!codeplug_set_aprs_ssid(1, 16) && !codeplug_set_aprs_ssid(2, 3) && !codeplug_set_aprs_ssid(0, 3));
++	// The comment (the radio's APRS page): its 23 bytes, 0xFF padded, the rest of the record kept
++	ser = codeplug_serial();
++	CHECK(codeplug_set_aprs_comment(1, "Portable 73") && codeplug_serial() == ser + 1u && codeplug_aprs(1, &a) &&
++	      strcmp(a.comment, "Portable 73") == 0 && a.ssid == 12 && strcmp(a.path[0], "WIDE1-1") == 0);
++	CHECK(sim_flash_data[EE + 0x1588u + 0x1F + 11] == 0xFF && sim_flash_data[EE + 0x1588u + 0x1F + 22] == 0xFF &&
++	      sim_flash_data[EE + 0x1588u + 0x3E] == 0x53);
++	CHECK(codeplug_set_aprs_comment(1, "") && codeplug_aprs(1, &a) && a.comment[0] == '\0');
++	CHECK(!codeplug_set_aprs_comment(2, "x") && !codeplug_set_aprs_comment(0, "x"));	// no record: none made
+ 	CHECK(sim_flash_data[EE + 0x1588u + 0x40u] == 0xFF);
+ }
+ #endif
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index ea2b8d0..eefc7e6 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -922,6 +922,7 @@ void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { strcpy(out, cp_radio
+ bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out) { memset(out, 0, sizeof(*out)); return false; }
+ bool codeplug_set_aprs_path(uint8_t n, const char *path1, const char *path2) { return false; }
+ bool codeplug_set_aprs_ssid(uint8_t n, uint8_t ssid) { return false; }
++bool codeplug_set_aprs_comment(uint8_t n, const char *comment) { return false; }
+ #endif
+ #if CONFIG_APRS
+ // ... and no host link
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
 index 36db2dc..304923e 100644
 --- a/tests/host/sim/ui_sim.c
