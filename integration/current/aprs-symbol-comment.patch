@@ -1,0 +1,1407 @@
+diff --git a/boards/dm32/board.mk b/boards/dm32/board.mk
+index 5d45eb1..9e14aa1 100644
+--- a/boards/dm32/board.mk
++++ b/boards/dm32/board.mk
+@@ -21,6 +21,10 @@ ifneq ($(strip $(CONFIG_DM32_LCD_GAP_NS)),)
+ MCU_DEFS   += -DCONFIG_DM32_LCD_GAP_NS=$(strip $(CONFIG_DM32_LCD_GAP_NS))u
+ endif
+ 
++# The APRS beacon comment until one is typed on the radio or a codeplug gives one (core/aprs/aprs.h). The space as
++# \040: the stack check passes these flags to the compiler again unquoted
++MCU_DEFS += -DAPRS_COMMENT_DEFAULT='"Baofeng\040DM32"'
++
+ # Call history, WIRES-X and UI zone scratch share the SRAM above the codec tables with voice replay.
+ MCU_DEFS += -DUI_RECENT_SECTION='".ui_recent"' -DYSF_WX_SECTION='".ysf_wiresx"' -DUI_ZONE_WORK_SECTION='".ui_zone_work"'
+ 
+diff --git a/core/aprs/aprs.h b/core/aprs/aprs.h
+index f7d9402..e94cba8 100644
+--- a/core/aprs/aprs.h
++++ b/core/aprs/aprs.h
+@@ -256,6 +256,16 @@ const char *aprs_path_text(uint8_t path);
+ // A storage job (it writes flash; not the radio or UI task): our path and SSID into the codeplug's APRS record 1, so
+ // the CPS reads what the radio uses. False when there is no such record or the write failed
+ bool aprs_to_codeplug(void);
++// Our beacon comment: the one typed on the radio (codeplug settings area, CODEPLUG_KEY_APRS_COMMENT), else the
++// codeplug APRS record's, else the board's default (its board.mk; none without). APRS_COMMENT_SET_MAX characters
++#define APRS_COMMENT_SET_MAX	23
++#ifndef APRS_COMMENT_DEFAULT
++#define APRS_COMMENT_DEFAULT	""
++#endif
++void aprs_comment(char out[APRS_COMMENT_SET_MAX + 1]);
++// A storage job (it writes flash): keep this comment ("" = none) and use it from the next beacon. False when the
++// settings area can't take it (the comment still applies until the radio restarts)
++bool aprs_set_comment(const char *text);
+ // The level an RF transmission keys at: APRS's own setting (aprs_cfg_t.power: n = the board's level n - 1, capped at
+ // its highest) or, with none (0), the radio's current level
+ uint8_t aprs_tx_power(uint8_t current);
+@@ -307,6 +317,9 @@ static inline void aprs_host_is_line(const char *line, size_t n, uint32_t now_ms
+ static inline size_t aprs_host_output(uint8_t *out, size_t max) { (void)out; (void)max; return 0; }
+ static inline const char *aprs_path_text(uint8_t path) { (void)path; return ""; }
+ static inline bool aprs_to_codeplug(void) { return false; }
++#define APRS_COMMENT_SET_MAX	23
++static inline void aprs_comment(char out[APRS_COMMENT_SET_MAX + 1]) { out[0] = '\0'; }
++static inline bool aprs_set_comment(const char *text) { (void)text; return false; }
+ static inline uint8_t aprs_tx_power(uint8_t current) { return current; }
+ static inline bool aprs_rf_pending(void) { return false; }
+ static inline bool aprs_can_receive(void) { return false; }
+diff --git a/core/aprs/aprs_ax25.c b/core/aprs/aprs_ax25.c
+index 5f834a9..a40dfc5 100644
+--- a/core/aprs/aprs_ax25.c
++++ b/core/aprs/aprs_ax25.c
+@@ -18,6 +18,7 @@
+ #include "usbaudio/audio_mux.h"
+ #endif
+ #include "settings/settings.h"
++#include "codeplug/codeplug_kv.h"
+ 
+ #define TAIL_FLAGS	3
+ #define MIN_FLAGS	8
+@@ -206,6 +207,41 @@ bool aprs_to_codeplug(void)
+ 	return true;
+ }
+ 
++_Static_assert(APRS_COMMENT_SET_MAX == CODEPLUG_APRS_COMMENT, "aprs_s.comment holds one");
++_Static_assert(sizeof(APRS_COMMENT_DEFAULT) <= APRS_COMMENT_SET_MAX + 1u, "the board's default comment fits");
++
++void aprs_comment(char out[APRS_COMMENT_SET_MAX + 1])
++{
++	LOCK();
++	size_t n = strnlen(aprs_s.comment, APRS_COMMENT_SET_MAX);
++	memcpy(out, aprs_s.comment, n);
++	out[n] = '\0';
++	UNLOCK();
++}
++
++// '|' and '~' aren't allowed in a comment (APRS101 chapter 5): dropped, as are characters outside printable ASCII
++bool aprs_set_comment(const char *text)
++{
++	char c[APRS_COMMENT_SET_MAX + 1];
++	size_t n = 0;
++	for (; *text != '\0' && n < APRS_COMMENT_SET_MAX; text++) {
++		if (*text >= ' ' && *text <= '}' && *text != '|') {
++			c[n++] = *text;
++		}
++	}
++	while (n > 0 && c[n - 1u] == ' ') {
++		n--;
++	}
++	c[n] = '\0';
++	LOCK();
++	memcpy(aprs_s.comment, c, n + 1u);
++	memcpy(aprs_s.own_comment, c, n + 1u);
++	aprs_s.own_comment_n = (int8_t)n;
++	aprs_changed();
++	UNLOCK();
++	return codeplug_kv_set(CODEPLUG_KEY_APRS_COMMENT, c, (uint16_t)n);
++}
++
+ // Who we are: the debug link's test call, the settings' radio name, the codeplug's callsign; its first word, upper
+ // case, without an SSID (ours comes from the configuration). Reads storage: outside the lock
+ void aprs_ax25_identity(void)
+@@ -244,10 +280,13 @@ void aprs_ax25_identity(void)
+ 		memcpy(aprs_s.me.call, call, n + 1u);
+ 		aprs_s.me.ssid = aprs_s.cfg.ssid;
+ 	}
+-	aprs_s.comment[0] = '\0';
+-	if (have_cp) {
++	memcpy(aprs_s.comment, APRS_COMMENT_DEFAULT, sizeof(APRS_COMMENT_DEFAULT));
++	if (have_cp && cp.comment[0] != '\0') {
+ 		memcpy(aprs_s.comment, cp.comment, sizeof(aprs_s.comment));
+ 	}
++	if (aprs_s.own_comment_n >= 0) {	// typed on the radio: in place of the codeplug's, an empty one too
++		memcpy(aprs_s.comment, aprs_s.own_comment, sizeof(aprs_s.comment));
++	}
+ 	aprs_s.block = rf_block();
+ 	aprs_changed();
+ 	UNLOCK();
+@@ -497,16 +536,39 @@ void aprs_ax25_view(aprs_view_t *v)
+ #endif
+ }
+ 
++// The comment typed on the radio, from the settings area: read here, with a small frame, rather than inside
++// aprs_ax25_identity, whose frame holds a settings copy (the startup task's stack, aprs_init > reload_cfg)
++static void load_own_comment(void)
++{
++	char c[APRS_COMMENT_SET_MAX + 1];
++	int n = codeplug_kv_get(CODEPLUG_KEY_APRS_COMMENT, c, APRS_COMMENT_SET_MAX);
++	if (n > APRS_COMMENT_SET_MAX) {
++		n = APRS_COMMENT_SET_MAX;
++	}
++	LOCK();
++	aprs_s.own_comment_n = (int8_t)(n < 0 ? -1 : n);
++	if (n >= 0) {
++		memcpy(aprs_s.own_comment, c, (size_t)n);
++		aprs_s.own_comment[n] = '\0';
++	}
++	UNLOCK();
++}
++
+ void aprs_ax25_init(uint32_t now_ms)
+ {
+ 	aprs_s.host_tokens = HOST_BURST;
+ 	aprs_s.host_refill_ms = now_ms;
+ 	aprs_s.msg_seq = (uint16_t)(now_ms % 900u);
++	load_own_comment();
+ }
+ 
+ void aprs_ax25_poll(uint32_t now_ms)
+ {
+-	if (codeplug_serial() != aprs_s.cp_serial || now_ms - aprs_s.ident_ms >= IDENT_CHECK_MS * 12u) {
++	bool written = codeplug_serial() != aprs_s.cp_serial;
++	if (written) {
++		load_own_comment();	// a CPS write can replace the settings area too
++	}
++	if (written || now_ms - aprs_s.ident_ms >= IDENT_CHECK_MS * 12u) {
+ 		aprs_ax25_identity();
+ 	}
+ }
+diff --git a/core/aprs/aprs_int.h b/core/aprs/aprs_int.h
+index 848ea4a..fb185c5 100644
+--- a/core/aprs/aprs_int.h
++++ b/core/aprs/aprs_int.h
+@@ -43,6 +43,8 @@ typedef struct {
+ #if CONFIG_APRS_AFSK
+ 	// The AX.25 half (aprs_ax25.c)
+ 	char comment[CODEPLUG_APRS_COMMENT + 1];	// from the codeplug's APRS configuration 1
++	char own_comment[CODEPLUG_APRS_COMMENT + 1];	// typed on the radio (CODEPLUG_KEY_APRS_COMMENT), read at start
++	int8_t own_comment_n;			// and after a codeplug write: its length, -1 none
+ 	char test_call[AX25_CALL_LEN + 4];
+ 	ax25_addr_t me;
+ 	bool me_ok;
+diff --git a/core/codeplug/codeplug_kv.h b/core/codeplug/codeplug_kv.h
+index d342182..e0127c4 100644
+--- a/core/codeplug/codeplug_kv.h
++++ b/core/codeplug/codeplug_kv.h
+@@ -44,6 +44,9 @@
+ #define CODEPLUG_KEY_ZONE_TAG	0x1D00u		// reserved: per-zone mode records, 0x1D00 + zone (0x1D00-0x1DFF)
+ 
+ #define CODEPLUG_KEY_P25_LIST 0x1F00u	// optional P25 members 33 through 64, one record per RX list
++// string: our APRS beacon comment typed on the radio (up to 23 bytes, empty = none). It takes the place of the
++// codeplug APRS record's comment. Allocated by the EA1NK fork, away from the ranges in use
++#define CODEPLUG_KEY_APRS_COMMENT 0x7E01u
+ 
+ // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
+ // redefined, only grown by appending bytes
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index c009a8e..918468d 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -912,6 +912,91 @@ msgctxt "APRS_VALUE_REGION_BRAZIL"
+ msgid "Brazil"
+ msgstr "Brasil"
+ 
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_PERSON"
++msgid "Person"
++msgstr "Persona"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_CAR"
++msgid "Car"
++msgstr "Coche"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_PICKUP"
++msgid "Pickup"
++msgstr "Pickup"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_VAN"
++msgid "Van"
++msgstr "Furgoneta"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_TRUCK"
++msgid "Truck"
++msgstr "Camión"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_MOTORCYCLE"
++msgid "Motorcycle"
++msgstr "Moto"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BICYCLE"
++msgid "Bicycle"
++msgstr "Bicicleta"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_RV"
++msgid "RV"
++msgstr "Autocaravana"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BUS"
++msgid "Bus"
++msgstr "Autobús"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BOAT"
++msgid "Boat"
++msgstr "Barco"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_SAILBOAT"
++msgid "Sailboat"
++msgstr "Velero"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_AIRCRAFT"
++msgid "Small aircraft"
++msgstr "Avioneta"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_HOUSE"
++msgid "House"
++msgstr "Casa"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_HOUSE_YAGI"
++msgid "House, yagi"
++msgstr "Casa, yagi"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_CAMPSITE"
++msgid "Campsite"
++msgstr "Campamento"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_WEATHER"
++msgid "Weather station"
++msgstr "Estación meteo"
++
++#: core/ui/ui_aprs.c core/ui/ui_menus.c
++msgctxt "TOAST_BUSY_SAVING"
++msgid "Busy saving: try again"
++msgstr "Todavía guardando: reintenta"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_NO_CALLSIGN"
+ msgid "Set your callsign (the radio name) in qdmr."
+@@ -1052,6 +1137,16 @@ msgctxt "APRS_LABEL_DMR_DST"
+ msgid "DMR destination"
+ msgstr "Destino DMR"
+ 
++#: core/ui/ui_aprs.c
++msgctxt "APRS_LABEL_SYMBOL"
++msgid "Symbol"
++msgstr "Símbolo"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_LABEL_COMMENT"
++msgid "Comment"
++msgstr "Comentario"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_NMEA_ON_USB"
+ msgid "NMEA on USB"
+@@ -1097,6 +1192,11 @@ msgctxt "APRS_TOAST_BEACONS_OFF"
+ msgid "Beacons off"
+ msgstr "Balizas off"
+ 
++#: core/ui/ui_aprs.c core/ui/ui_menus.c
++msgctxt "WHY_TYPING_NOT_IN_BUILD"
++msgid "Typing: not in this build"
++msgstr "Teclado: no disponible"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_CANT_RECEIVE"
+ msgid "This radio can't receive APRS"
+@@ -1267,11 +1367,6 @@ msgctxt "APRS_LABEL_COURSE"
+ msgid "Course"
+ msgstr "Rumbo"
+ 
+-#: core/ui/ui_aprs.c
+-msgctxt "APRS_LABEL_SYMBOL"
+-msgid "Symbol"
+-msgstr "Símbolo"
+-
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_PACKETS"
+ msgid "Packets"
+@@ -2292,11 +2387,6 @@ msgctxt "SHARE_ROW_REJECT"
+ msgid "Reject"
+ msgstr "Rechazar"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "TOAST_BUSY_SAVING"
+-msgid "Busy saving: try again"
+-msgstr "Todavía guardando: reintenta"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SHARE_TOAST_IMPORTING"
+ msgid "Importing..."
+@@ -3567,11 +3657,6 @@ msgctxt "MYID_TOAST_SAVED"
+ msgid "DMR ID saved"
+ msgstr "ID DMR guardado"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "WHY_TYPING_NOT_IN_BUILD"
+-msgid "Typing: not in this build"
+-msgstr "Teclado: no disponible"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TITLE_MY_RADIO"
+ msgid "My Radio"
+@@ -6832,6 +6917,11 @@ msgctxt "DIAG_HINT"
+ msgid "* more  Back"
+ msgstr "* más  Atrás"
+ 
++#: core/ui/ui_svc_aprs.c
++msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
++msgid "Couldn't save the comment: for now only"
++msgstr "No se guardó el comentario: solo por ahora"
++
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_AUTO_MAP"
+ msgid "Couldn't save the RX mapping: map full"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 469c13b..4fa0ced 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -912,6 +912,91 @@ msgctxt "APRS_VALUE_REGION_BRAZIL"
+ msgid "Brazil"
+ msgstr "Brésil"
+ 
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_PERSON"
++msgid "Person"
++msgstr "Piéton"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_CAR"
++msgid "Car"
++msgstr "Voiture"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_PICKUP"
++msgid "Pickup"
++msgstr "Pick-up"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_VAN"
++msgid "Van"
++msgstr "Fourgon"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_TRUCK"
++msgid "Truck"
++msgstr "Camion"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_MOTORCYCLE"
++msgid "Motorcycle"
++msgstr "Moto"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BICYCLE"
++msgid "Bicycle"
++msgstr "Vélo"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_RV"
++msgid "RV"
++msgstr "Camping-car"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BUS"
++msgid "Bus"
++msgstr "Bus"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BOAT"
++msgid "Boat"
++msgstr "Bateau"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_SAILBOAT"
++msgid "Sailboat"
++msgstr "Voilier"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_AIRCRAFT"
++msgid "Small aircraft"
++msgstr "Avion léger"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_HOUSE"
++msgid "House"
++msgstr "Maison"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_HOUSE_YAGI"
++msgid "House, yagi"
++msgstr "Maison, yagi"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_CAMPSITE"
++msgid "Campsite"
++msgstr "Camping"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_WEATHER"
++msgid "Weather station"
++msgstr "Station météo"
++
++#: core/ui/ui_aprs.c core/ui/ui_menus.c
++msgctxt "TOAST_BUSY_SAVING"
++msgid "Busy saving: try again"
++msgstr "Sauvegarde en cours"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_NO_CALLSIGN"
+ msgid "Set your callsign (the radio name) in qdmr."
+@@ -1052,6 +1137,16 @@ msgctxt "APRS_LABEL_DMR_DST"
+ msgid "DMR destination"
+ msgstr "Destination DMR"
+ 
++#: core/ui/ui_aprs.c
++msgctxt "APRS_LABEL_SYMBOL"
++msgid "Symbol"
++msgstr "Symbole"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_LABEL_COMMENT"
++msgid "Comment"
++msgstr "Commentaire"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_NMEA_ON_USB"
+ msgid "NMEA on USB"
+@@ -1097,6 +1192,11 @@ msgctxt "APRS_TOAST_BEACONS_OFF"
+ msgid "Beacons off"
+ msgstr "Balises désactivées"
+ 
++#: core/ui/ui_aprs.c core/ui/ui_menus.c
++msgctxt "WHY_TYPING_NOT_IN_BUILD"
++msgid "Typing: not in this build"
++msgstr "Saisie non supportée"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_CANT_RECEIVE"
+ msgid "This radio can't receive APRS"
+@@ -1267,11 +1367,6 @@ msgctxt "APRS_LABEL_COURSE"
+ msgid "Course"
+ msgstr "Source"
+ 
+-#: core/ui/ui_aprs.c
+-msgctxt "APRS_LABEL_SYMBOL"
+-msgid "Symbol"
+-msgstr "Symbole"
+-
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_PACKETS"
+ msgid "Packets"
+@@ -2292,11 +2387,6 @@ msgctxt "SHARE_ROW_REJECT"
+ msgid "Reject"
+ msgstr "Rejeter"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "TOAST_BUSY_SAVING"
+-msgid "Busy saving: try again"
+-msgstr "Sauvegarde en cours"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SHARE_TOAST_IMPORTING"
+ msgid "Importing..."
+@@ -3567,11 +3657,6 @@ msgctxt "MYID_TOAST_SAVED"
+ msgid "DMR ID saved"
+ msgstr "ID DMR enregistré"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "WHY_TYPING_NOT_IN_BUILD"
+-msgid "Typing: not in this build"
+-msgstr "Saisie non supportée"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TITLE_MY_RADIO"
+ msgid "My Radio"
+@@ -6832,6 +6917,11 @@ msgctxt "DIAG_HINT"
+ msgid "* more  Back"
+ msgstr "* plus  Retour"
+ 
++#: core/ui/ui_svc_aprs.c
++msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
++msgid "Couldn't save the comment: for now only"
++msgstr "Commentaire non enregistré : temporaire"
++
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_AUTO_MAP"
+ msgid "Couldn't save the RX mapping: map full"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index f34896e..da387c8 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -912,6 +912,91 @@ msgctxt "APRS_VALUE_REGION_BRAZIL"
+ msgid "Brazil"
+ msgstr "Brasile"
+ 
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_PERSON"
++msgid "Person"
++msgstr "Persona"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_CAR"
++msgid "Car"
++msgstr "Auto"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_PICKUP"
++msgid "Pickup"
++msgstr "Pick-up"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_VAN"
++msgid "Van"
++msgstr "Furgone"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_TRUCK"
++msgid "Truck"
++msgstr "Camion"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_MOTORCYCLE"
++msgid "Motorcycle"
++msgstr "Moto"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BICYCLE"
++msgid "Bicycle"
++msgstr "Bicicletta"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_RV"
++msgid "RV"
++msgstr "Camper"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BUS"
++msgid "Bus"
++msgstr "Autobus"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BOAT"
++msgid "Boat"
++msgstr "Barca"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_SAILBOAT"
++msgid "Sailboat"
++msgstr "Barca a vela"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_AIRCRAFT"
++msgid "Small aircraft"
++msgstr "Aereo leggero"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_HOUSE"
++msgid "House"
++msgstr "Casa"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_HOUSE_YAGI"
++msgid "House, yagi"
++msgstr "Casa, yagi"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_CAMPSITE"
++msgid "Campsite"
++msgstr "Campeggio"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_WEATHER"
++msgid "Weather station"
++msgstr "Stazione meteo"
++
++#: core/ui/ui_aprs.c core/ui/ui_menus.c
++msgctxt "TOAST_BUSY_SAVING"
++msgid "Busy saving: try again"
++msgstr "Salvataggio in corso: riprova"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_NO_CALLSIGN"
+ msgid "Set your callsign (the radio name) in qdmr."
+@@ -1052,6 +1137,16 @@ msgctxt "APRS_LABEL_DMR_DST"
+ msgid "DMR destination"
+ msgstr "Destinazione DMR"
+ 
++#: core/ui/ui_aprs.c
++msgctxt "APRS_LABEL_SYMBOL"
++msgid "Symbol"
++msgstr "Simbolo"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_LABEL_COMMENT"
++msgid "Comment"
++msgstr "Commento"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_NMEA_ON_USB"
+ msgid "NMEA on USB"
+@@ -1097,6 +1192,11 @@ msgctxt "APRS_TOAST_BEACONS_OFF"
+ msgid "Beacons off"
+ msgstr "Beacon off"
+ 
++#: core/ui/ui_aprs.c core/ui/ui_menus.c
++msgctxt "WHY_TYPING_NOT_IN_BUILD"
++msgid "Typing: not in this build"
++msgstr "Digitazione: non in questa build"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_CANT_RECEIVE"
+ msgid "This radio can't receive APRS"
+@@ -1267,11 +1367,6 @@ msgctxt "APRS_LABEL_COURSE"
+ msgid "Course"
+ msgstr "Rotta"
+ 
+-#: core/ui/ui_aprs.c
+-msgctxt "APRS_LABEL_SYMBOL"
+-msgid "Symbol"
+-msgstr "Simbolo"
+-
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_PACKETS"
+ msgid "Packets"
+@@ -2292,11 +2387,6 @@ msgctxt "SHARE_ROW_REJECT"
+ msgid "Reject"
+ msgstr "Rifiuta"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "TOAST_BUSY_SAVING"
+-msgid "Busy saving: try again"
+-msgstr "Salvataggio in corso: riprova"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SHARE_TOAST_IMPORTING"
+ msgid "Importing..."
+@@ -3567,11 +3657,6 @@ msgctxt "MYID_TOAST_SAVED"
+ msgid "DMR ID saved"
+ msgstr "ID DMR salvato"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "WHY_TYPING_NOT_IN_BUILD"
+-msgid "Typing: not in this build"
+-msgstr "Digitazione: non in questa build"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TITLE_MY_RADIO"
+ msgid "My Radio"
+@@ -6832,6 +6917,11 @@ msgctxt "DIAG_HINT"
+ msgid "* more  Back"
+ msgstr "* altro  Indietro"
+ 
++#: core/ui/ui_svc_aprs.c
++msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
++msgid "Couldn't save the comment: for now only"
++msgstr "Commento non salvato: solo per ora"
++
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_AUTO_MAP"
+ msgid "Couldn't save the RX mapping: map full"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index f61b32a..466f8de 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -914,6 +914,91 @@ msgctxt "APRS_VALUE_REGION_BRAZIL"
+ msgid "Brazil"
+ msgstr "巴西"
+ 
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_PERSON"
++msgid "Person"
++msgstr "行人"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_CAR"
++msgid "Car"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_PICKUP"
++msgid "Pickup"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_VAN"
++msgid "Van"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_TRUCK"
++msgid "Truck"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_MOTORCYCLE"
++msgid "Motorcycle"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BICYCLE"
++msgid "Bicycle"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_RV"
++msgid "RV"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BUS"
++msgid "Bus"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_BOAT"
++msgid "Boat"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_SAILBOAT"
++msgid "Sailboat"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_AIRCRAFT"
++msgid "Small aircraft"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_HOUSE"
++msgid "House"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_HOUSE_YAGI"
++msgid "House, yagi"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_CAMPSITE"
++msgid "Campsite"
++msgstr ""
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_SYMBOL_WEATHER"
++msgid "Weather station"
++msgstr ""
++
++#: core/ui/ui_aprs.c core/ui/ui_menus.c
++msgctxt "TOAST_BUSY_SAVING"
++msgid "Busy saving: try again"
++msgstr "正在保存：请重试"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_NO_CALLSIGN"
+ msgid "Set your callsign (the radio name) in qdmr."
+@@ -1054,6 +1139,16 @@ msgctxt "APRS_LABEL_DMR_DST"
+ msgid "DMR destination"
+ msgstr "DMR 目标"
+ 
++#: core/ui/ui_aprs.c
++msgctxt "APRS_LABEL_SYMBOL"
++msgid "Symbol"
++msgstr "标志"
++
++#: core/ui/ui_aprs.c
++msgctxt "APRS_LABEL_COMMENT"
++msgid "Comment"
++msgstr ""
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_NMEA_ON_USB"
+ msgid "NMEA on USB"
+@@ -1099,6 +1194,11 @@ msgctxt "APRS_TOAST_BEACONS_OFF"
+ msgid "Beacons off"
+ msgstr "信标关"
+ 
++#: core/ui/ui_aprs.c core/ui/ui_menus.c
++msgctxt "WHY_TYPING_NOT_IN_BUILD"
++msgid "Typing: not in this build"
++msgstr "输入：本版本无"
++
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_WHY_CANT_RECEIVE"
+ msgid "This radio can't receive APRS"
+@@ -1269,11 +1369,6 @@ msgctxt "APRS_LABEL_COURSE"
+ msgid "Course"
+ msgstr "移动方位"
+ 
+-#: core/ui/ui_aprs.c
+-msgctxt "APRS_LABEL_SYMBOL"
+-msgid "Symbol"
+-msgstr "标志"
+-
+ #: core/ui/ui_aprs.c
+ msgctxt "APRS_LABEL_PACKETS"
+ msgid "Packets"
+@@ -2294,11 +2389,6 @@ msgctxt "SHARE_ROW_REJECT"
+ msgid "Reject"
+ msgstr "拒绝"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "TOAST_BUSY_SAVING"
+-msgid "Busy saving: try again"
+-msgstr "正在保存：请重试"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SHARE_TOAST_IMPORTING"
+ msgid "Importing..."
+@@ -3569,11 +3659,6 @@ msgctxt "MYID_TOAST_SAVED"
+ msgid "DMR ID saved"
+ msgstr "DMR ID 已保存"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "WHY_TYPING_NOT_IN_BUILD"
+-msgid "Typing: not in this build"
+-msgstr "输入：本版本无"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SET_TITLE_MY_RADIO"
+ msgid "My Radio"
+@@ -6834,6 +6919,11 @@ msgctxt "DIAG_HINT"
+ msgid "* more  Back"
+ msgstr "* 更多  返回"
+ 
++#: core/ui/ui_svc_aprs.c
++msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
++msgid "Couldn't save the comment: for now only"
++msgstr ""
++
+ #: core/ui/ui_svc_storage.c
+ msgctxt "STORE_ERR_AUTO_MAP"
+ msgid "Couldn't save the RX mapping: map full"
+diff --git a/core/ui/ui_aprs.c b/core/ui/ui_aprs.c
+index 38dfc82..3498512 100644
+--- a/core/ui/ui_aprs.c
++++ b/core/ui/ui_aprs.c
+@@ -3,9 +3,10 @@
+ // Tools > APRS (docs/spec/aprs.md 10): what APRS is doing (callsign, frequency, position, next beacon, or why nothing
+ // can be sent) and the everyday choices, one row each: send now, automatic beacons, the frequency (region), the RF
+ // power (as the channel, or a level of its own), the digipeater path (the hops), our SSID, the interval, SmartBeaconing, the
+-// way out (radio / DMR / both), KISS on the host port, and the stations heard (receive builds). Where the position
+-// comes from is the position service's (Settings > Location, ui_position.c). The rest (symbol, comment, digital
+-// format, iGate, digipeater) is set with qdmr, the debug link or tools/rfoundry_debug.py (aprs.md 11).
++// way out (radio / DMR / both), the beacon's symbol and comment (RF), KISS on the host port, and the stations heard
++// (receive builds). Where the position comes from is the position service's (Settings > Location, ui_position.c). The
++// rest (a symbol outside the list, digital format, iGate, digipeater) is set with qdmr, the debug link or
++// tools/rfoundry_debug.py (aprs.md 11).
+ #include <string.h>
+ #include "ui_nav.h"
+ #include "ui_svc_aprs.h"
+@@ -13,6 +14,7 @@
+ #include "i18n.h"
+ #include "config.h"
+ #include "board.h"
++#include "ui_app.h"
+ 
+ // The services when APRS isn't built (and in the UI simulator): nothing there
+ #define WEAK __attribute__((weak))
+@@ -46,9 +48,11 @@ WEAK uint8_t ui_svc_aprs_station_count(void) { return 0; }
+ WEAK bool ui_svc_aprs_station(uint8_t i, aprs_station_t *out) { (void)i; (void)out; return false; }
+ WEAK bool ui_svc_aprs_station_find(const char *call, aprs_station_t *out) { (void)call; (void)out; return false; }
+ WEAK bool ui_svc_aprs_range(const aprs_station_t *s, uint32_t *m, uint16_t *deg) { (void)s; (void)m; (void)deg; return false; }
++WEAK void ui_svc_aprs_comment(char out[APRS_COMMENT_SET_MAX + 1]) { out[0] = '\0'; }
++WEAK bool ui_svc_aprs_set_comment(const char *text) { (void)text; return false; }
+ 
+ enum { AP_SEND, AP_AUTO, AP_FREQ, AP_POWER, AP_PATH, AP_SSID, AP_INTERVAL, AP_SMART, AP_VIA, AP_KISS,
+-	AP_HEARD, AP_RX_MUTE, AP_DMR_DST, AP_COUNT };
++	AP_HEARD, AP_RX_MUTE, AP_DMR_DST, AP_SYMBOL, AP_COMMENT, AP_COUNT };
+ static uint8_t aprs_edit = AP_COUNT, aprs_digits_len;
+ static char aprs_digits[UI_ENTRY_MAX + 1];
+ 
+@@ -66,6 +70,9 @@ static const uint8_t rows[] = {
+ #if CONFIG_APRS_DMR
+ 	AP_DMR_DST,
+ #endif
++#if CONFIG_APRS_AFSK
++	AP_SYMBOL, AP_COMMENT,	// past the digits' rows, before the ones reached from the end
++#endif
+ #if CONFIG_APRS_RX
+ 	AP_RX_MUTE,
+ #endif
+@@ -105,6 +112,39 @@ static const tr_id_t region_names[APRS_REGION_COUNT] = { TRN(APRS_VALUE_REGION_N
+ 	TRN(APRS_VALUE_REGION_CHINA, "China"), TRN(APRS_VALUE_REGION_CUSTOM, "Custom"),
+ 	TRN(APRS_VALUE_REGION_BRAZIL, "Brazil") };
+ 
++// The beacon's symbol (APRS101 appendix 2, the primary table): the common ones, in the order OK steps through them
++static const struct { char table, code; tr_id_t name; } symbols[] = {
++	{ '/', '[', TRN(APRS_SYMBOL_PERSON, "Person") }, { '/', '>', TRN(APRS_SYMBOL_CAR, "Car") },
++	{ '/', 'k', TRN(APRS_SYMBOL_PICKUP, "Pickup") }, { '/', 'v', TRN(APRS_SYMBOL_VAN, "Van") },
++	{ '/', 'u', TRN(APRS_SYMBOL_TRUCK, "Truck") }, { '/', '<', TRN(APRS_SYMBOL_MOTORCYCLE, "Motorcycle") },
++	{ '/', 'b', TRN(APRS_SYMBOL_BICYCLE, "Bicycle") }, { '/', 'R', TRN(APRS_SYMBOL_RV, "RV") },
++	{ '/', 'U', TRN(APRS_SYMBOL_BUS, "Bus") }, { '/', 's', TRN(APRS_SYMBOL_BOAT, "Boat") },
++	{ '/', 'Y', TRN(APRS_SYMBOL_SAILBOAT, "Sailboat") }, { '/', '\'', TRN(APRS_SYMBOL_AIRCRAFT, "Small aircraft") },
++	{ '/', '-', TRN(APRS_SYMBOL_HOUSE, "House") }, { '/', 'y', TRN(APRS_SYMBOL_HOUSE_YAGI, "House, yagi") },
++	{ '/', ';', TRN(APRS_SYMBOL_CAMPSITE, "Campsite") }, { '/', '_', TRN(APRS_SYMBOL_WEATHER, "Weather station") },
++};
++#define N_SYMBOLS	((uint8_t)(sizeof(symbols) / sizeof(symbols[0])))
++
++// The list's entry for c's symbol, N_SYMBOLS for one set elsewhere (the debug link, qdmr)
++static uint8_t symbol_index(const aprs_cfg_t *c)
++{
++	for (uint8_t i = 0; i < N_SYMBOLS; i++)
++		if (symbols[i].table == c->sym_table && symbols[i].code == c->sym_code)
++			return i;
++	return N_SYMBOLS;
++}
++
++#if CONFIG_CHANNEL_EDIT
++static char comment_text[APRS_COMMENT_SET_MAX + 1];
++
++static void comment_kept(void)
++{
++	if (!ui_svc_aprs_set_comment(comment_text)) {
++		ui_toast(TR(TOAST_BUSY_SAVING, "Busy saving: try again"));
++	}
++}
++#endif
++
+ // The radio can send APRS on RF (a board with an AFSK transmit path; some only receive)
+ static bool rf_send(void)
+ {
+@@ -254,7 +294,8 @@ static void aprs_item(uint16_t i, ui_item_t *it)
+ 		TRN(APRS_LABEL_INTERVAL, "Interval"),
+ 		TRN(APRS_LABEL_SMARTBEACONING, "SmartBeaconing"), TRN(APRS_LABEL_SEND_VIA, "Send via"),
+ 		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"),
+-		TRN(APRS_LABEL_RX_MUTE, "Mute APRS audio"), TRN(APRS_LABEL_DMR_DST, "DMR destination") };
++		TRN(APRS_LABEL_RX_MUTE, "Mute APRS audio"), TRN(APRS_LABEL_DMR_DST, "DMR destination"),
++		TRN(APRS_LABEL_SYMBOL, "Symbol"), TRN(APRS_LABEL_COMMENT, "Comment") };
+ 	aprs_view_t v;
+ 	aprs_cfg_t c;
+ 	bool built = ui_svc_aprs_view(&v);
+@@ -329,6 +370,28 @@ static void aprs_item(uint16_t i, ui_item_t *it)
+ 	case AP_DMR_DST: sb_u32(&b, c.dmr_dst, 1); break;
+ 	case AP_KISS: sb_str(&b, c.kiss ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off")); break;
+ 	case AP_RX_MUTE: sb_str(&b, c.rx_mute ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off")); break;
++	case AP_SYMBOL: {
++		uint8_t k = symbol_index(&c);
++		if (!rf_send()) {
++			it->flags |= UI_ITEM_DIM;	// the symbol rides RF position reports only
++		} else if (k < N_SYMBOLS) {
++			sb_str(&b, tr(symbols[k].name));
++		} else {
++			sb_chr(&b, c.sym_table);	// set elsewhere: its two characters
++			sb_chr(&b, c.sym_code);
++		}
++		break;
++	}
++	case AP_COMMENT: {
++		char t[APRS_COMMENT_SET_MAX + 1];
++		ui_svc_aprs_comment(t);
++		if (!rf_send()) {
++			it->flags |= UI_ITEM_DIM;
++		} else {
++			sb_str(&b, t[0] ? t : TR(VALUE_NONE, "None"));
++		}
++		break;
++	}
+ 	case AP_HEARD:
+ 		if (!CONFIG_APRS_RX) {
+ 			it->flags |= UI_ITEM_DIM;
+@@ -406,6 +469,28 @@ static void aprs_select(uint16_t i, bool hold)
+ 		return;
+ 	case AP_KISS: c.kiss = !c.kiss; break;
+ 	case AP_RX_MUTE: c.rx_mute = !c.rx_mute; break;
++	case AP_SYMBOL: {
++		if (!rf_send()) {
++			return;
++		}
++		uint8_t k = symbol_index(&c);	// one set elsewhere: the list's first (OK) or last (hold)
++		k = k == N_SYMBOLS ? (hold ? (uint8_t)(N_SYMBOLS - 1u) : 0u) :
++			(uint8_t)((k + (hold ? N_SYMBOLS - 1u : 1u)) % N_SYMBOLS);
++		c.sym_table = symbols[k].table;
++		c.sym_code = symbols[k].code;
++		break;
++	}
++	case AP_COMMENT:
++		if (!rf_send()) {
++			return;
++		}
++#if CONFIG_CHANNEL_EDIT
++		ui_svc_aprs_comment(comment_text);
++		ui_menu_text_open(comment_text, APRS_COMMENT_SET_MAX, comment_kept);
++#else
++		ui_toast(TR(WHY_TYPING_NOT_IN_BUILD, "Typing: not in this build"));
++#endif
++		return;
+ 	case AP_HEARD:
+ #if CONFIG_APRS_RX
+ 		if (hold) {
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 50db691..0f732cc 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -2246,9 +2246,14 @@ static char *text_target;
+ static void (*text_done)(void);		// called once the text is kept (NULL: none)
+ static uint8_t text_max;
+ #if CONFIG_DSTAR
+-#define UI_NAME_EDIT_MAX (DSTAR_MESSAGE_CHARS > CODEPLUG_NAME_LEN ? DSTAR_MESSAGE_CHARS : CODEPLUG_NAME_LEN)
++#define UI_NAME_EDIT_MAX0 (DSTAR_MESSAGE_CHARS > CODEPLUG_NAME_LEN ? DSTAR_MESSAGE_CHARS : CODEPLUG_NAME_LEN)
+ #else
+-#define UI_NAME_EDIT_MAX CODEPLUG_NAME_LEN
++#define UI_NAME_EDIT_MAX0 CODEPLUG_NAME_LEN
++#endif
++#if CONFIG_APRS_AFSK	// the APRS beacon comment (ui_aprs.c) is typed here too
++#define UI_NAME_EDIT_MAX (APRS_COMMENT_SET_MAX > UI_NAME_EDIT_MAX0 ? APRS_COMMENT_SET_MAX : UI_NAME_EDIT_MAX0)
++#else
++#define UI_NAME_EDIT_MAX UI_NAME_EDIT_MAX0
+ #endif
+ static char text_name_buf[UI_NAME_EDIT_MAX + 1];
+ static char *text_buf;
+diff --git a/core/ui/ui_svc_aprs.c b/core/ui/ui_svc_aprs.c
+index bf74848..f12bd25 100644
+--- a/core/ui/ui_svc_aprs.c
++++ b/core/ui/ui_svc_aprs.c
+@@ -9,6 +9,8 @@
+ #include "board.h"
+ #include "storage/storage.h"
+ #include "hal_time.h"
++#include "i18n.h"
++#include <string.h>
+ 
+ bool ui_svc_aprs_view(aprs_view_t *v)
+ {
+@@ -28,6 +30,37 @@ static void codeplug_job(void *ctx)
+ 	(void)aprs_to_codeplug();
+ }
+ 
++void ui_svc_aprs_comment(char out[APRS_COMMENT_SET_MAX + 1])
++{
++	aprs_comment(out);
++}
++
++// Written by the housekeeping task: the UI fills the text only while no job is pending
++static char comment_text[APRS_COMMENT_SET_MAX + 1];
++
++static void comment_job(void *ctx)
++{
++	(void)ctx;
++	if (!aprs_set_comment(comment_text)) {
++		ui_event_t ev;
++		memset(&ev, 0, sizeof ev);
++		ev.kind = UI_EV_SAVE_FAILED;
++		ev.why = TRN(APRS_ERR_COMMENT_NOT_SAVED, "Couldn't save the comment: for now only");
++		(void)ui_notify(&ev);
++	}
++}
++
++bool ui_svc_aprs_set_comment(const char *text)
++{
++	if (storage_job_busy()) {
++		return false;
++	}
++	size_t n = strnlen(text, APRS_COMMENT_SET_MAX);
++	memcpy(comment_text, text, n);
++	comment_text[n] = '\0';
++	return storage_job_post(comment_job, NULL);
++}
++
+ void ui_svc_aprs_set_cfg(const aprs_cfg_t *c)
+ {
+ 	aprs_cfg_t old;
+diff --git a/core/ui/ui_svc_aprs.h b/core/ui/ui_svc_aprs.h
+index 79ab385..f337f54 100644
+--- a/core/ui/ui_svc_aprs.h
++++ b/core/ui/ui_svc_aprs.h
+@@ -30,5 +30,9 @@ bool ui_svc_aprs_station_find(const char *call, aprs_station_t *out);
+ // How far and which way a heard station is from our position (position_now, as the beacons and DMR GPS Info use
+ // it): false when the station or we have no position
+ bool ui_svc_aprs_range(const aprs_station_t *s, uint32_t *m, uint16_t *deg);
++// Our beacon comment (aprs_comment), and a new one typed on the radio: kept by a storage job, false while another
++// job is pending
++void ui_svc_aprs_comment(char out[APRS_COMMENT_SET_MAX + 1]);
++bool ui_svc_aprs_set_comment(const char *text);
+ 
+ #endif
+diff --git a/docs/spec/aprs.md b/docs/spec/aprs.md
+index 43b8581..0669698 100644
+--- a/docs/spec/aprs.md
++++ b/docs/spec/aprs.md
+@@ -391,13 +391,17 @@ position now, Automatic beacons, Frequency (region: N America 144.390, Europe 14
+ then each of the board's levels), Path (the
+ digipeater path of RF packets: None, WIDE1-1, WIDE1-1,WIDE2-1, WIDE2-1, WIDE2-2; OK steps to the next and WIDE2-2
+ wraps to None), Interval (Off, 1, 2, 5, 10, 30 min), SmartBeaconing, Send via (FM (AFSK), DMR, Both), DMR destination
+-(OK opens a numeric editor), KISS on USB, Stations
++(OK opens a numeric editor), Symbol (`CONFIG_APRS_AFSK`: OK steps through a list of common primary-table symbols,
++`/[` Person, `/>` Car, `/k` Pickup, `/v` Van, `/u` Truck, `/<` Motorcycle, `/b` Bicycle, `/R` RV, `/U` Bus, `/s` Boat,
++`/Y` Sailboat, `/'` Small aircraft, `/-` House, `/y` House with a yagi, `/;` Campsite, `/_` Weather station; a long
++OK steps back; a symbol set elsewhere shows its two characters and OK starts the list), Comment (`CONFIG_APRS_AFSK`:
++OK opens the text editor, up to 23 characters, 11), KISS on USB, Stations
+ heard (RX builds: the list, most recent first, dimmed when heard through a digipeater; a station with a position shows
+ its distance and compass point from ours, `position_now` as DMR GPS Info uses it, "14.5 km NE" by `sb_range`,
+ left out first when the row is too narrow, and nothing without a position on either side; that row's age is the
+ position's, `pos_ms`, else the last packet's. An object's or item's position is not stored as its sender's; a
+ station's position is dropped at 24 h, `STATION_POS_MS`, so its age never wraps). On a radio without
+-`board.afsk`, Power, Path and SSID are dimmed, and so is Frequency unless the build receives APRS. SSID (the last
++`board.afsk`, Power, Path, Symbol, Comment and SSID are dimmed, and so is Frequency unless the build receives APRS. SSID (the last
+ row, so the rows above keep their digits): 0-15, OK steps up and wraps 15 to 0, a long OK steps down.
+ 
+ The page shows the rows the build has:
+@@ -406,7 +410,7 @@ The page shows the rows the build has:
+ |---|---|---|
+ | Both backends | none | callsign and frequency, why RF is blocked, position, next beacon, count |
+ | No `CONFIG_APRS_DMR` | Send via, DMR destination | the same |
+-| No `CONFIG_APRS_AFSK` | Frequency, Power, Path, Send via, Stations heard, SSID; "KISS on USB" reads "NMEA on USB" | position, next beacon, count |
++| No `CONFIG_APRS_AFSK` | Frequency, Power, Path, Send via, Symbol, Comment, Stations heard, SSID; "KISS on USB" reads "NMEA on USB" | position, next beacon, count |
+ 
+ The digit keys follow the rows shown. Where the position comes from, the fixed position and "Send in DMR calls" are
+ in Settings > Location ([position.md](position.md) 6).
+@@ -422,7 +426,7 @@ additional comment text is retained. Detail rows scroll with Up / Down and do no
+ is evicted, the screen says "No longer in list" and Message still addresses the saved callsign. This detail code
+ and the saved callsign are guarded by `CONFIG_APRS_RX`; the engine storage is unchanged.
+ 
+-The rest (symbol, comment, digital destination, ambiguity, iGate, digipeater, fixed altitude) is set over the
++The rest (a symbol outside the list, ambiguity, iGate, digipeater, fixed altitude) is set over the
+ debug link (`rfoundry_debug.py aprs set`) and later by qdmr through the native codeplug.
+ 
+ ## 11. Settings
+@@ -437,6 +441,14 @@ to APRS-IS), `aprs_region`, `aprs_ssid`, `aprs_freq_hz`, `aprs_dmr_dst`, `aprs_i
+ 64 bytes each) gives the SSID, path, symbol, comment and ambiguity when present; its fixed position and frequency
+ encodings are unknown and not used. Of these the radio takes the comment, the path and the SSID.
+ 
++The comment typed on the radio (Comment row, 10) is kept in the codeplug settings area under
++`CODEPLUG_KEY_APRS_COMMENT` ([codeplug-settings.md](codeplug-settings.md)), as a storage job (`ui_svc_aprs_set_comment`,
++`aprs_set_comment`); it is in force at once. `|`, `~` and characters outside printable ASCII are dropped, trailing
++spaces trimmed, and it is cut at 23 characters. The comment sent is, in order: the typed one (an empty one too: no
++comment), the codeplug record's, the board's `APRS_COMMENT_DEFAULT` (its `board.mk`; none when it sets none). When the
++settings area can't take it (another firmware's codeplug), the comment applies until the radio restarts and the UI
++says it wasn't saved.
++
+ Mute APRS audio is bit 0x80 of `aprs_flags2` (`SETTINGS_APRS2_RX_MUTE`). An earlier fork build stored it in 0x40,
+ which is now `SETTINGS_APRS2_YSF_GPS`. At load, `settings_init` moves 0x40 to 0x80 once in a record without
+ `SETTINGS_CP_APRS2_V2` that has the APRS fields stored (`aprs_stored` 1). `position_cfg_store` sets that marker on
+diff --git a/docs/spec/codeplug-settings.md b/docs/spec/codeplug-settings.md
+index bdd8edc..3f32d03 100644
+--- a/docs/spec/codeplug-settings.md
++++ b/docs/spec/codeplug-settings.md
+@@ -115,6 +115,7 @@ continuation keeps the reserved bytes and the header length as it found them.
+ | 0x1800 | Target lists | record list | 0x1800-0x18FF: receive lists of targets ([channel-modes.md](channel-modes.md) 5.3) | none | a kind that uses them built |
+ | 0x1900 | Traffic keys | record list | 0x1900-0x1CFF: keys that encrypt traffic, each a system's ([channel-modes.md](channel-modes.md) 5.4) | none | a type that uses them built |
+ | 0x1D00 | Zone tags | record list | 0x1D00-0x1DFF: reserved for per-zone mode records ([channel-modes.md](channel-modes.md) 5.6) | none | none yet |
++| 0x7E01 | APRS comment | string | The APRS beacon comment typed on the radio, up to 23 bytes; empty = none ([aprs.md](aprs.md) 11) | none | APRS on RF in the build (`CONFIG_APRS_AFSK`) |
+ 
+ **Radio's own copy** is the setting's field in the settings store ([settings-store.md](settings-store.md) 3). Every
+ scalar key has one (3.2).
+@@ -383,6 +384,12 @@ The radio uses the legacy image if either CRC fails, including after a partial
+ write or a legacy CPS change. The CPS transfers the color record only when the
+ radio advertises `SPLASH_COLOR`. Full CPS file exports include both records.
+ 
++### APRS beacon comment (0x7E01)
++
++A string of up to 23 bytes, no terminator: the APRS comment typed on the radio ([aprs.md](aprs.md) 11). It takes the
++place of the codeplug APRS record's comment; an empty value means no comment. The EA1NK fork allocated the key away
++from the ranges in use.
++
+ ### AUTO receive channel mappings (0x2300 through 0x23FF)
+ 
+ An optional site record starts with its control frequency in little-endian Hz, followed by up to eight eight-byte entries. An entry contains the receive frequency (u32), grant channel (u16), protocol (1 DMR, 2 P25 FDMA, 3 NXDN) and a zero reserved byte. The radio checks the full control frequency before using a record. Entries never configure transmit parameters. The site screen writes an entry as a storage job, like any other codeplug write: with another firmware's codeplug loaded the radio asks first, and a full record reports "Couldn't save the RX mapping". After the write the receiver tunes again and uses the new entry.
+diff --git a/docs/user/13-aprs.md b/docs/user/13-aprs.md
+index f82f26c..3f6b206 100644
+--- a/docs/user/13-aprs.md
++++ b/docs/user/13-aprs.md
+@@ -40,6 +40,8 @@ frequency, your position and its source, and when the next beacon goes out. If t
+ | SmartBeaconing | More often when you move fast, at once after a turn, rarely when you stand still |
+ | Send via | FM (AFSK), DMR, or Both. Both sends over FM and adds a DMR report when the active channel supports DMR transmission and the radio has a DMR ID |
+ | DMR destination | Private destination ID for digital position reports. Press **OK**, type the gateway ID, then press **OK** to save |
++| Symbol | The icon your beacon shows on maps: Person (the default), Car, Pickup, Van, Truck, Motorcycle, Bicycle, RV, Bus, Boat, Sailboat, Small aircraft, House, House with a yagi, Campsite or Weather station. **OK** steps to the next one, holding **OK** steps back. Dimmed on radios that can't send APRS over the air |
++| Comment | The text after your position, up to 23 characters. Press **OK**, type it, then press **OK** to keep it. Clear it for no comment. Until you type one, the radio sends the codeplug's comment, or its own default where it has one. Dimmed on radios that can't send APRS over the air |
+ | KISS on USB | The radio works as a KISS TNC for APRS programs on the computer |
+ | Mute APRS audio | Silences the speaker on the configured APRS frequency while APRS reception is enabled. The decoder, messages, beacons and digipeater continue to operate, and the green LED still lights for a packet. **Monitor** opens the speaker as on any channel. Other frequencies retain their audio. |
+ | Stations heard | Stations the radio heard (radios that can receive APRS), newest first. A station that sent its position shows how far away and which way it was from yours, when the radio has a position too; the age on that row is then the age of that position. Other rows show when the station was last heard. Objects and items a station sends don't count as its position, and a position more than a day old is dropped. Select one and choose Message to fill its callsign |
+diff --git a/tests/host/aprsRadioTest.c b/tests/host/aprsRadioTest.c
+index ca7aa12..2389895 100644
+--- a/tests/host/aprsRadioTest.c
++++ b/tests/host/aprsRadioTest.c
+@@ -25,6 +25,7 @@
+ #include "codeplug/codeplug_kv.h"	// the settings area fakes
+ #include "fuzz.h"
+ #include "ui/ui_svc_aprs.h"
++#include "ui/ui_svc.h"	// ui_notify
+ 
+ static int failures;
+ static int checks;
+@@ -278,13 +279,33 @@ static char cp_name[CODEPLUG_NAME_LEN + 1];
+ codeplug_source_t codeplug_source(void) { return CODEPLUG_OPENFW; }
+ static uint32_t cp_serial = 1;
+ static char cp_path[2][10];		// the APRS record's path entries
++static char cp_comment[CODEPLUG_APRS_COMMENT + 1];	// ... its comment
+ static uint8_t cp_ssid;			// ... and its SSID
+ uint32_t codeplug_serial(void) { return cp_serial; }
+ void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi) { (void)c; (void)lo; (void)hi; }	// no settings area
+ int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
+ 	{ (void)c; (void)key; (void)buf; (void)max; return -1; }
+ uint8_t codeplug_kv_serial(void) { return 0; }
+-int codeplug_kv_get(uint16_t key, void *buf, uint16_t max) { (void)key; (void)buf; (void)max; return -1; }
++// The settings area holds only the comment typed on the radio (CODEPLUG_KEY_APRS_COMMENT), -1 length: absent
++bool ui_notify(const ui_event_t *ev) { (void)ev; return true; }	// ui_svc_aprs.c's save failure
++static char kv_comment[APRS_COMMENT_SET_MAX + 1];
++static int kv_comment_n = -1;
++static bool kv_comment_fail;
++int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
++{
++	if (key != CODEPLUG_KEY_APRS_COMMENT || kv_comment_n < 0)
++		return -1;
++	memcpy(buf, kv_comment, (size_t)(kv_comment_n < max ? kv_comment_n : max));
++	return kv_comment_n;
++}
++bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
++{
++	if (key != CODEPLUG_KEY_APRS_COMMENT || len > APRS_COMMENT_SET_MAX || kv_comment_fail)
++		return false;
++	memcpy(kv_comment, value, len);
++	kv_comment_n = len;
++	return true;
++}
+ bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n) { (void)ops; (void)n; return false; }
+ void storage_lock(void) {}
+ void storage_unlock(void) {}
+@@ -320,7 +341,7 @@ bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out)
+ 	if (n != 1) {
+ 		return false;
+ 	}
+-	strcpy(out->comment, "RadioFoundry test");
++	strcpy(out->comment, cp_comment);
+ 	strcpy(out->path[0], cp_path[0]);
+ 	strcpy(out->path[1], cp_path[1]);
+ 	out->ssid = cp_ssid;
+@@ -414,6 +435,9 @@ static void reset(void)
+ 	zone.count = 1;
+ 	zone.channels[0] = 1;
+ 	strcpy(cp_name, "");
++	strcpy(cp_comment, "RadioFoundry test");
++	kv_comment_n = -1;
++	kv_comment_fail = false;
+ 	strcpy(cp_path[0], "WIDE1-1");
+ 	strcpy(cp_path[1], "WIDE2-1");
+ 	cp_ssid = APRS_SSID_DEFAULT;
+@@ -1123,6 +1147,49 @@ static void test_third_party_messages(void)
+ #endif
+ }
+ 
++// The comment typed on the radio: kept in the settings area, in place of the codeplug's (an empty one too), cleaned
++// of what APRS doesn't allow, and on the next beacon. Without either, the board's default
++static void test_beacon_comment(void)
++{
++	char t[APRS_COMMENT_SET_MAX + 1];
++
++	reset();
++	aprs_set_test_call("q1tst");
++	aprs_comment(t);
++	CHECK(strcmp(t, "RadioFoundry test") == 0);
++	CHECK(aprs_set_comment("Hola|mundo~ 73  "));
++	aprs_comment(t);
++	CHECK(strcmp(t, "Holamundo 73") == 0 && kv_comment_n == 12 && memcmp(kv_comment, "Holamundo 73", 12) == 0);
++	configure(60, false);	// the settings saved: the identity is read again, the comment from the area
++	aprs_comment(t);
++	CHECK(strcmp(t, "Holamundo 73") == 0);
++	run(59u * 1000u);
++	CHECK(wait_start(1, 5000) && nframes == 1);
++	CHECK(strcmp(frames[0], "Q1TST-7>APZRDF,WIDE1-1,WIDE2-1:!4903.50N/07201.75W[Holamundo 73") == 0);
++	wait_idle();
++	// Longer than the field: cut
++	CHECK(aprs_set_comment("ABCDEFGHIJKLMNOPQRSTUVWXYZ"));
++	aprs_comment(t);
++	CHECK(strcmp(t, "ABCDEFGHIJKLMNOPQRSTUVW") == 0);
++	// Empty: no comment, even with the codeplug's
++	CHECK(aprs_set_comment(""));
++	configure(60, false);
++	aprs_comment(t);
++	CHECK(t[0] == '\0' && kv_comment_n == 0);
++	// Not kept: in force for now all the same
++	kv_comment_fail = true;
++	CHECK(!aprs_set_comment("Portable"));
++	aprs_comment(t);
++	CHECK(strcmp(t, "Portable") == 0);
++	// Neither typed nor in the codeplug: the board's default
++	reset();
++	cp_comment[0] = '\0';
++	aprs_set_test_call("q1tst");
++	configure(60, false);
++	aprs_comment(t);
++	CHECK(strcmp(t, APRS_COMMENT_DEFAULT) == 0);
++}
++
+ static void test_message_options(void)
+ {
+ 	reset();
+@@ -2608,6 +2675,7 @@ int main(void)
+ #endif
+ 	test_defaults();
+ 	test_beacon_on_air();
++	test_beacon_comment();
+ 	test_gps_beacon();
+ 	test_brazil_beacon();
+ 	test_tx_limit();
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 36db2dc..304923e 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -528,6 +528,7 @@ static struct {
+ 	bool no_pos;		// "aprs:nopos": no position of our own (no GPS fix, no fixed position)
+ 	aprs_cfg_t cfg;
+ 	uint32_t sent;
++	char comment[APRS_COMMENT_SET_MAX + 1];	// the beacon comment typed on the radio
+ } aprs_sim;
+ static void aprs_sim_reset(void)
+ {
+@@ -537,6 +538,8 @@ static void aprs_sim_reset(void)
+ 	aprs_sim.cfg.ssid = 7;
+ 	aprs_sim.cfg.path = APRS_PATH_WIDE1_WIDE2;
+ 	aprs_sim.cfg.level = 50;
++	aprs_sim.cfg.sym_table = '/';	// the engine's default symbol
++	aprs_sim.cfg.sym_code = '[';
+ }
+ bool ui_svc_aprs_view(aprs_view_t *v)
+ {
+@@ -561,6 +564,12 @@ bool ui_svc_aprs_view(aprs_view_t *v)
+ }
+ void ui_svc_aprs_cfg(aprs_cfg_t *c) { *c = aprs_sim.cfg; }
+ void ui_svc_aprs_set_cfg(const aprs_cfg_t *c) { aprs_sim.cfg = *c; }
++void ui_svc_aprs_comment(char out[APRS_COMMENT_SET_MAX + 1]) { strcpy(out, aprs_sim.comment); }
++bool ui_svc_aprs_set_comment(const char *text)
++{
++	snprintf(aprs_sim.comment, sizeof aprs_sim.comment, "%s", text);
++	return true;
++}
+ bool ui_svc_aprs_send_now(void)
+ {
+ 	if (aprs_sim.off || aprs_sim.no_call)
+@@ -3593,6 +3602,8 @@ static bool check(const char *kv, char *err, size_t len)
+ 	else if (strcmp(key, "pos_dmrgps") == 0) snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get(UI_SET_POS_DMR_CALLS));
+ 	else if (strcmp(key, "aprs_kiss") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.kiss);
+ 	else if (strcmp(key, "aprs_mute") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.rx_mute);
++	else if (strcmp(key, "aprs_sym") == 0) snprintf(got, sizeof got, "%c%c", aprs_sim.cfg.sym_table, aprs_sim.cfg.sym_code);
++	else if (strcmp(key, "aprs_comment") == 0) snprintf(got, sizeof got, "%s", aprs_sim.comment);
+ #if CONFIG_DMR_ROAMING
+ 	else if (strcmp(key, "roam") == 0) snprintf(got, sizeof got, "%u", view.roam.state);	// RROAM_STATE_*
+ 	else if (strcmp(key, "roamzone") == 0) snprintf(got, sizeof got, "%u", view.roam.zone_on);
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 0dd0602..457b921 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -1293,6 +1293,21 @@ static const flow_t flows[] = {
+ 	{ "A mute APRS audio", "ok 6 " SIM_TOOLS_APRS " up up up up", "ok",
+ 	  "focus=Mute_APRS_audio aprs_mute=1", 1, false },
+ #endif
++	// The beacon's symbol and comment: the rows above Mute APRS audio (receive builds) and KISS
++#if CONFIG_APRS_RX
++#define SIM_APRS_UP_COMMENT " up up up up up"
++#else
++#define SIM_APRS_UP_COMMENT " up up up up"
++#endif
++	{ "A symbol shows Person", "ok 6 " SIM_TOOLS_APRS SIM_APRS_UP_COMMENT " up", "",
++	  "focus=Symbol shows=Person aprs_sym=/[", 0, false },
++	{ "A symbol: the next one", "ok 6 " SIM_TOOLS_APRS SIM_APRS_UP_COMMENT " up", "ok ok", "shows=Pickup aprs_sym=/k", 2,
++	  false },
++	{ "A symbol: long OK steps back and wraps", "ok 6 " SIM_TOOLS_APRS SIM_APRS_UP_COMMENT " up", "long:ok",
++	  "shows=Weather_station", 1, false },
++	{ "A comment: none yet", "ok 6 " SIM_TOOLS_APRS SIM_APRS_UP_COMMENT, "", "focus=Comment shows=None", 0, false },
++	{ "A comment typed on the radio", "ok 6 " SIM_TOOLS_APRS SIM_APRS_UP_COMMENT, "ok 4 4 wait:1100 4 4 4 ok",
++	  "screen=aprs focus=Comment shows=HI aprs_comment=HI", 7, false },
+ 	// SSID: the last row (set once); OK steps up and wraps, a long OK steps back
+ 	{ "A SSID shows the default", "ok 6 " SIM_TOOLS_APRS, "up", "focus=SSID shows=7 aprs_ssid=7", 1, false },
+ 	{ "A SSID: the next one", "ok 6 " SIM_TOOLS_APRS " up", "ok ok", "aprs_ssid=9 shows=9", 2, false },
