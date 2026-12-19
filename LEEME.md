@@ -17,6 +17,9 @@ demás.
 
 | | |
 |---|---|
+| <img src="docs/capturas/yaesu-mensaje.png" width="200" alt="Lista de mensajes con uno de un equipo Yaesu"> | **Mensajes de texto con equipos Yaesu (YSF).** Se avisan al llegar y se guardan en **Mensajes**, con quién los manda y a quién. Puedes contestar con una respuesta rápida o escribir uno nuevo, a todos o a un indicativo, de hasta 80 caracteres. La radio pone **«Entregado a»** cuando el otro equipo lo confirma, y confirma sola los que te mandan a ti.<br><br>**Mensajes > Nuevo mensaje Yaesu**, en un canal YSF · **Ajustes > Conexiones > Confirmar a Yaesu** apaga la confirmación · Probado con un Yaesu FT1D, en los dos sentidos. |
+| <img src="docs/capturas/wiresx-nodo.png" width="200" alt="Pantalla WIRES-X con un nodo encontrado"> | **Salas WIRES-X.** Busca el nodo, recorre o busca sus salas, conecta y desconecta desde la radio. Es trabajo de lyra y jeffgus; esta línea añade los nodos que contestan con su posición.<br><br>**Menú rápido > 9 WX** · Probado con un hotspot Pi-Star. Las respuestas de los nodos del propio Yaesu, solo simuladas. |
+| <img src="docs/capturas/m17-texto.png" width="200" alt="Una llamada M17 con su texto en pantalla"><br><img src="docs/capturas/dpmr-emergencia.png" width="200" alt="Una llamada dPMR de emergencia a un grupo"> | **Las llamadas cuentan más.** El texto y la posición que van con una llamada M17, quién llama a quién en dPMR con su código de canal, las emergencias en P25, NXDN y dPMR, y en YSF el repetidor y a qué distancia está quien habla. También en AUTO.<br><br>Probado con señales generadas; la posición de YSF, con un Yaesu FT1D. |
 | <img src="docs/capturas/ais.png" width="200" alt="Lista de barcos recibidos por AIS"> | **Barcos por AIS.** Una línea por barco, con nombre o MMSI, distancia y rumbo. Al abrirlo, su posición, velocidad, destino e indicativo. Escucha 161,975 y 162,025 MHz, uno o los dos por turnos.<br><br>**Herramientas > AIS** · [Cómo se usa](docs/ais.md) · Probado con señal de prueba; faltan barcos reales. |
 | <img src="docs/capturas/acars.png" width="200" alt="Lista de mensajes ACARS"> | **Mensajes de aviones por ACARS.** Los ocho últimos, con matrícula, vuelo y tipo, y cada uno entero al abrirlo. Las teclas 1 a 4 sintonizan las frecuencias de uso en Europa.<br><br>**Herramientas > ACARS** · Probado con aviones reales. Con señales flojas se pierden mensajes. |
 | <img src="docs/capturas/pocsag.png" width="200" alt="Lista de mensajes de buscas recibidos"><br><img src="docs/capturas/pocsag-mensaje.png" width="200" alt="Un mensaje de busca abierto"> | **Mensajes de buscas (POCSAG)**, como los de DAPNET, a 512, 1200 y 2400 bit/s. Los ocho últimos por su texto; cada uno se abre entero, con su número, función y velocidad. Los caracteres perdidos salen como «?». La tecla 1 sintoniza 439,9875 MHz. Solo recepción.<br><br>**Herramientas > POCSAG** · Probado con señal de prueba; faltan transmisores reales. |
@@ -25,16 +28,13 @@ demás.
 | <img src="docs/capturas/fm-trafico.png" width="200" alt="Aviso de tráfico en pantalla"> | **Avisos de tráfico y alarmas.** Cuando hay un aviso de tráfico, la radio lo muestra, y si lo da otra emisora del grupo, cambia a ella y vuelve después (TA, EON y alarma PTY 31).<br><br>**Ajustes > Hablar y escuchar > Avisos RDS** |
 | <img src="docs/capturas/menu.png" width="200" alt="Menú principal en cuadrícula"> | **Clásico refinado y Tarjetas.** Dos estilos sobre paneles: el modo en su color, verde al recibir y rojo al transmitir. Clásico refinado lleva el menú en cuadrícula.<br><br>**Ajustes > Pantalla > Estilo visual** · [Más capturas](docs/estilos/README.md) |
 
-*Capturas tomadas de un DM-32UV. Las de ACARS, AIS, POCSAG, AF y tráfico son con señales de prueba y datos inventados.*
+*Capturas tomadas de un DM-32UV. Las de M17, dPMR, ACARS, AIS, POCSAG, AF y tráfico son con señales de prueba y datos inventados.*
 
 También:
 
 - **Pantalla más rápida:** una pantalla completa en unos 18 ms en lugar de 133 ms (trabajo de HenriVSL).
 - **P1 y P2 llegan al VFO**, a las páginas GPS y a las estaciones APRS oídas, después de la última zona.
 - **Icono y comentario APRS** desde la radio, en **Herramientas > APRS**.
-- **Los mensajes de texto de los equipos Yaesu** (Group Monitor) se avisan al llegar y se guardan en **Mensajes**. Las
-  respuestas rápidas («OK», «En camino») se envían por YSF, y la radio avisa cuando llegan. También
-  se pueden escribir mensajes nuevos, y se confirman los dirigidos a esta radio. Probado con un FT1D.
 - **AUTO muestra la llamada que recibe**: quién llama, a quién y los demás datos del modo, también en DMR y dPMR.
 - **AUTO corregido:** pitidos, avisos y volumen funcionan mientras escucha, y vuelve solo al cambiar de frecuencia.
 - **P25 troncal:** una llamada sin voz termina bien y conserva la espera en el grupo.
@@ -74,7 +74,7 @@ desde un Radtel RT4D, los dos también en AUTO.
 ## Qué se ha quitado para ganar espacio
 
 La memoria flash de la radio estaba al **99,6 %** y no cabía nada más. Se han retirado opciones de aspecto, y ahora está al
-**95,6 %**, con unos **39 KB libres** para funciones nuevas:
+**96,4 %**, con unos **31 KB libres** para funciones nuevas:
 
 | Retirado | Qué queda en su lugar |
 |---|---|

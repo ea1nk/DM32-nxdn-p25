@@ -16,6 +16,9 @@ This repository is **EA1NK**'s line, with features of its own and only two visua
 
 | | |
 |---|---|
+| <img src="docs/capturas/yaesu-mensaje.png" width="200" alt="The list of messages with one from a Yaesu radio"> | **Text messages with Yaesu radios (YSF).** They are announced and kept in **Messages**, with who sent them and to whom. Answer with a quick reply, or write a new one to everyone or to a call sign, up to 80 characters. The radio says **"Delivered to"** when the other one confirms it, and confirms by itself those sent to you.<br><br>**Messages > New Yaesu message**, on a YSF channel · **Settings > Connections > Answer Yaesu messages** turns off the confirmation · Tested with a Yaesu FT1D, in both directions. |
+| <img src="docs/capturas/wiresx-nodo.png" width="200" alt="The WIRES-X screen with a node found"> | **WIRES-X rooms.** Find the node, browse or search its rooms, connect and disconnect from the radio. The work of lyra and jeffgus; this line adds the nodes that answer with their position.<br><br>**Quick > 9 WX** · Tested with a Pi-Star hotspot. The replies of Yaesu's own nodes are tested only with simulated ones. |
+| <img src="docs/capturas/m17-texto.png" width="200" alt="An M17 call with its text on the screen"><br><img src="docs/capturas/dpmr-emergencia.png" width="200" alt="A dPMR emergency call to a group"> | **Calls say more.** The text and position sent with an M17 call, who calls whom in dPMR with its channel code, emergency calls in P25, NXDN and dPMR, and in YSF the repeater and how far the caller is. In AUTO too.<br><br>Tested with generated signals; the YSF position, with a Yaesu FT1D. |
 | <img src="docs/capturas/ais.png" width="200" alt="List of ships received over AIS"> | **Ships over AIS.** One row for each ship, with its name or MMSI, distance and bearing. Open one for its position, speed, destination and callsign. It listens on 161.975 and 162.025 MHz, one or both in turn.<br><br>**Tools > AIS** · [How to use it](docs/ais.md) · Tested with a test signal, not yet with real ships. |
 | <img src="docs/capturas/acars.png" width="200" alt="List of ACARS messages"> | **Aircraft messages over ACARS.** The last eight, with the aircraft, flight and type, and each one whole when opened. Keys 1 to 4 tune the frequencies used in Europe.<br><br>**Tools > ACARS** · Tested with real aircraft. Some messages are lost when the signal is weak. |
 | <img src="docs/capturas/pocsag.png" width="200" alt="List of pager messages received"><br><img src="docs/capturas/pocsag-mensaje.png" width="200" alt="A pager message opened"> | **Pager messages (POCSAG)**, such as DAPNET's, at 512, 1200 and 2400 bit/s. The last eight by their text; each one opens whole, with its number, function and speed. Lost characters show as "?". Key 1 tunes 439.9875 MHz. Receive only.<br><br>**Tools > POCSAG** · Tested with a test signal, not yet with real pager transmitters. |
@@ -24,16 +27,13 @@ This repository is **EA1NK**'s line, with features of its own and only two visua
 | <img src="docs/capturas/fm-trafico.png" width="200" alt="Traffic news on the screen"> | **Traffic news and alarms.** The radio shows when traffic news is on. If another station of the group has it, the radio goes there and comes back afterwards (TA, EON and the PTY 31 alarm).<br><br>**Settings > Talk & listen > RDS alerts** |
 | <img src="docs/capturas/menu.png" width="200" alt="Main menu as a grid"> | **Classic Refined and Cards.** Two styles drawn on panels: the mode in its color, green while receiving and red while transmitting. Classic Refined shows the main menu as a grid.<br><br>**Settings > Display > Visual style** · [More captures (in Spanish)](docs/estilos/README.md) |
 
-*Captures taken from a DM-32UV. The ACARS, AIS, POCSAG, AF and traffic ones use test signals and invented data.*
+*Captures taken from a DM-32UV. The M17, dPMR, ACARS, AIS, POCSAG, AF and traffic ones use test signals and invented data.*
 
 Also:
 
 - **Faster display:** a full screen in about 18 ms instead of 133 ms (HenriVSL's work).
 - **P1 and P2 reach the VFO**, the GPS pages and the APRS stations heard, past the last zone.
 - **APRS symbol and comment** set on the radio, in **Tools > APRS**.
-- **Text messages from Yaesu radios** (Group Monitor) are announced and kept in **Messages**. Quick replies
-  ("OK", "On my way") go back over YSF, and the radio says when they arrive. New
-  messages can be written too, and those for this radio are acknowledged. Tried with an FT1D.
 - **AUTO shows the call it receives**: who calls, whom, and the rest of the mode's data, also in DMR and dPMR.
 - **AUTO fixed:** beeps, alerts and volume work while it listens, and it resumes by itself after a change of frequency.
 - **P25 trunking:** a call without voice ends properly and keeps the hold on the talkgroup.
@@ -70,7 +70,7 @@ RT4D, both also in AUTO.
 ## What was removed to free space
 
 The radio's flash was **99.6 %** full and nothing more would fit. Options about looks were removed. It is now at
-**95.6 %**, with about **39 KB free** for new features:
+**96.4 %**, with about **31 KB free** for new features:
 
 | Removed | What takes its place |
 |---|---|
